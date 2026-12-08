@@ -63,6 +63,7 @@ public final class LetoWare implements ClientModInitializer {
             // Tick order matters: modules read the world, HUD reads module state.
             modules.onTick();
             hud.onTick();
+            com.leto.ware.util.SkinPack.tick(client);
             com.leto.ware.util.PacketQueue.tick();
             com.leto.ware.util.InputPoller.tick(client);
         });

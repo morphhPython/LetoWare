@@ -92,6 +92,10 @@ public final class ModuleManager {
         register(new NoRender());
         register(new CameraTweaks());
         register(new AspectRatio());
+        // skins
+        register(new SwordSkin());
+        register(new BowSkin());
+        register(new TotemSkin());
         // player
         register(new AutoTool());
         register(new FastPlace());

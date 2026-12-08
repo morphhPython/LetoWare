@@ -4,7 +4,7 @@
   <h1>LetoWare</h1>
 
   <p><b>Приватный клиент для Minecraft 1.21.11 на Fabric.</b><br>
-  Тёмно-зелёный интерфейс, 108 модулей, один лоадер на C#.</p>
+  Тёмно-зелёный интерфейс, 111 модулей, один лоадер на C#.</p>
 
   <p>
     <img src="https://img.shields.io/badge/Minecraft-1.21.11-3C8527?style=for-the-badge&logo=minecraft&logoColor=white" alt="Minecraft 1.21.11">
@@ -37,7 +37,7 @@
 
 LetoWare — клиент под **Minecraft 1.21.11** и **Fabric Loader 0.20.1**. Один jar, без лишних зависимостей кроме Fabric API: настройки, темы, HUD и конфиги лежат рядом с игрой и переживают перезапуск.
 
-- **108 модулей** в восьми категориях: Combat, Movement, Render, Player, World, Misc, Exploit и HUD.
+- **111 модулей** в девяти категориях: Combat, Movement, Render, Skins, Player, World, Misc, Exploit и HUD.
 - **ClickGUI** на `Right Shift` — тёмно-зелёная палитра, поиск, избранное, привязки из чата.
 - **HUD-редактор** — 13 виджетов, перетаскивание мышью, сохранение раскладки.
 - **10 тем** с собственным акцентом.
@@ -47,7 +47,7 @@ LetoWare — клиент под **Minecraft 1.21.11** и **Fabric Loader 0.20.1
 
 | Модули | HUD-виджеты | Темы | Миксины |
 |:------:|:-----------:|:----:|:-------:|
-| **108** | **13** | **10** | **24** |
+| **111** | **13** | **10** | **24** |
 
 ## Модули
 
@@ -56,6 +56,7 @@ LetoWare — клиент под **Minecraft 1.21.11** и **Fabric Loader 0.20.1
 | **Combat** | 25 | KillAura, LegitAura, TriggerBot, Reach, Velocity, AutoCrystal, AutoTrap, Surround, Criticals |
 | **Movement** | 16 | Speed, Fly, ElytraFly, NoFall, SafeWalk, Scaffold, Step, LongJump, Strafe |
 | **Render** | 16 | ESP, Nametags, Chams, XRay, Tracers, HoleESP, Trajectories, AspectRatio, FreeCam |
+| **Skins** | 3 | SwordSkin, BowSkin, TotemSkin |
 | **Player** | 13 | AutoTotem, AutoArmor, AutoEat, AutoTool, AutoLogin, ChestStealer, FastPlace |
 | **World** | 5 | AutoFarm, AutoTunnel, Builder, Nuker, Ambience |
 | **Misc** | 11 | DiscordRPC, Timer, Blink, FakeLag, PingSpoof, AntiCrash, Radio, Spammer |
@@ -73,6 +74,9 @@ LetoWare — клиент под **Minecraft 1.21.11** и **Fabric Loader 0.20.1
 
 **Render (16)**
 `AspectRatio` `CameraTweaks` `Chams` `ChinaHat` `ESP` `FreeCam` `Fullbright` `HoleESP` `ItemESP` `Nametags` `NoRender` `StorageESP` `Tracers` `Trail` `Trajectories` `XRay`
+
+**Skins (3)**
+`BowSkin` `SwordSkin` `TotemSkin`
 
 **Player (13)**
 `AntiAFK` `AutoEat` `AutoFish` `AutoLogin` `AutoReconnect` `AutoRespawn` `AutoTool` `ChestStealer` `FastBreak` `FastPlace` `MiddleClick` `NoHurtCam` `NoRotate`
@@ -158,6 +162,26 @@ LetoWare — клиент под **Minecraft 1.21.11** и **Fabric Loader 0.20.1
 | `.vclip <blocks>` | вертикальный телепорт |
 | `.reload` | перечитать конфиг |
 
+## Скины
+
+Отдельная вкладка **Skins** в ClickGUI — три модуля, каждый со своим выбором.
+
+| Модуль | Что меняет | Пресеты |
+|--------|------------|---------|
+| `SwordSkin` | текстуру любого меча | Karambit, M9, Butterfly, Talon, Flip, Bowie, Custom |
+| `BowSkin` | лук и все три кадра натяжения | AWP, Scout, Custom |
+| `TotemSkin` | тотем | Gold, Custom |
+
+Своя картинка: положи PNG в папку `skins/` рядом с конфигами (`.minecraft/LetoWare/skins/` через лоадер, `config/letoware/skins/` при ручной установке) и выбери **Custom**.
+
+```
+skins/sword.png    все мечи
+skins/bow.png      лук
+skins/totem.png    тотем
+```
+
+Прозрачный фон работает, неквадратные картинки обрезаются по центру. Клиент сам собирает из них ресурспак `resourcepacks/LetoWareSkins`, ставит его первым в списке и перезагружает ресурсы при смене скина. Геометрия предметов остаётся ванильной — меняется только текстура, поэтому сервер ничего не замечает.
+
 ## Файлы
 
 ```
@@ -167,7 +191,8 @@ LetoWare — клиент под **Minecraft 1.21.11** и **Fabric Loader 0.20.1
 ├── config/letoware/
 │   ├── configs/<name>.json     модули, бинды, настройки, HUD
 │   ├── auth.txt                пароль AutoLogin
-│   └── friends.txt             друзья
+│   ├── friends.txt             друзья
+│   └── skins/                  sword.png, bow.png, totem.png
 └── LetoWare/                   установка лоадера
     ├── game/                   изолированный запуск
     ├── configs/

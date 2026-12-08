@@ -52,9 +52,10 @@ public abstract class Module {
         this.name = name;
         this.description = description;
         this.category = category;
-        if (category != Category.HUD) {
+        if (category != Category.HUD && category != Category.SKINS) {
             // Every gameplay module gets its own selector so a single server
             // running something unusual can be handled without a rebuild.
+            // Skins are cosmetic: an anti-cheat profile would only add noise.
             this.bypass = new EnumSetting<>("Bypass",
                     "Anti-cheat this module tunes itself for. Auto reads the server address.", ServerProfile.AUTO);
             settings.add(this.bypass);

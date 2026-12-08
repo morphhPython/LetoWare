@@ -219,17 +219,17 @@ public class ClickGUI extends Screen {
         Render2D.label(ctx, "general", x, cy, palette.textMuted());
         cy += 14;
 
-        for (String entry : new String[]{"All", "Favourites", "Combat", "Movement", "Render", "Player", "World", "HUD", "Misc", "Exploit", "Radio"}) {
+        for (String entry : new String[]{"All", "Favourites", "Combat", "Movement", "Render", "Skins", "Player", "World", "HUD", "Misc", "Exploit", "Radio"}) {
             boolean active = selected.equals(entry);
-            boolean hover = Render2D.hovered(mouseX, mouseY, x, cy, SIDEBAR_WIDTH - 24, 22);
+            boolean hover = Render2D.hovered(mouseX, mouseY, x, cy, SIDEBAR_WIDTH - 24, 19);
             if (active) {
-                Render2D.rounded(ctx, x, cy, SIDEBAR_WIDTH - 24, 22, 6, palette.accentSoft());
-                Render2D.rounded(ctx, x, cy + 5, 2, 12, 1, palette.accent());
+                Render2D.rounded(ctx, x, cy, SIDEBAR_WIDTH - 24, 19, 6, palette.accentSoft());
+                Render2D.rounded(ctx, x, cy + 4, 2, 11, 1, palette.accent());
             } else if (hover) {
-                Render2D.rounded(ctx, x, cy, SIDEBAR_WIDTH - 24, 22, 6, palette.alpha(palette.cardHover(), 190));
+                Render2D.rounded(ctx, x, cy, SIDEBAR_WIDTH - 24, 19, 6, palette.alpha(palette.cardHover(), 190));
             }
-            Render2D.text(ctx, entry, x + 12, cy + 7, active ? palette.text() : palette.textDim());
-            cy += 24;
+            Render2D.text(ctx, entry, x + 12, cy + 5, active ? palette.text() : palette.textDim());
+            cy += 21;
         }
 
         // bottom: theme + account
@@ -288,10 +288,26 @@ public class ClickGUI extends Screen {
             return;
         }
 
+        float headerPad = 0;
+        if (selected.equals("Skins")) {
+            // The pack lives on disk, so the tab states where the own images go
+            // instead of making the user guess the path.
+            headerPad = 36;
+            float hx = contentX() + 14;
+            float hy = contentY() + 8;
+            Render2D.rounded(ctx, hx, hy, contentW() - 28, 28, 6, palette.alpha(palette.card(), 190));
+            Render2D.rounded(ctx, hx, hy, 3, 28, 2, palette.accent());
+            Render2D.text(ctx, "custom images", hx + 12, hy + 4, palette.text());
+            Render2D.label(ctx, trimText(
+                            com.leto.ware.config.ConfigManager.home().resolve("skins").toString(),
+                            contentW() - 60),
+                    hx + 12, hy + 15, palette.textMuted());
+        }
+
         float cx = contentX() + 12;
-        float cy = contentY() + 8;
+        float cy = contentY() + 8 + headerPad;
         float colW = columnWidth();
-        float available = contentH() - 16;
+        float available = contentH() - 16 - headerPad;
 
         scroll += (targetScroll - scroll) * 0.25f;
         float offset = scroll;
@@ -816,9 +832,9 @@ public class ClickGUI extends Screen {
         // content x here shifted every tab a whole sidebar to the right.
         float sx = panelX + 14;
         float sy = panelY + 16 + 38 + 14;
-        String[] entries = {"All", "Favourites", "Combat", "Movement", "Render", "Player", "World", "HUD", "Misc", "Exploit", "Radio"};
+        String[] entries = {"All", "Favourites", "Combat", "Movement", "Render", "Skins", "Player", "World", "HUD", "Misc", "Exploit", "Radio"};
         for (String entry : entries) {
-            if (Render2D.hovered(mouseX, mouseY, sx, sy, SIDEBAR_WIDTH - 24, 22)) {
+            if (Render2D.hovered(mouseX, mouseY, sx, sy, SIDEBAR_WIDTH - 24, 19)) {
                 selected = entry;
                 lastCategory = entry;
                 scroll = 0;
@@ -826,7 +842,7 @@ public class ClickGUI extends Screen {
                 expanded = null;
                 return true;
             }
-            sy += 24;
+            sy += 21;
         }
         // themes button
         float by = panelY + panelH - 62;

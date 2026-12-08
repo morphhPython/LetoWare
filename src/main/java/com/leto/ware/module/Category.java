@@ -5,6 +5,7 @@ public enum Category {
     COMBAT("Combat", "Combat"),
     MOVEMENT("Movement", "Movement"),
     RENDER("Render", "Render"),
+    SKINS("Skins", "Skins"),
     PLAYER("Player", "Player"),
     WORLD("World", "World"),
     HUD("HUD", "Hud"),
