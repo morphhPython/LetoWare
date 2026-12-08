@@ -1,0 +1,14 @@
+* text=auto
+
+*.java   text
+*.gradle text
+*.json   text
+*.md     text
+*.ps1    text eol=crlf
+*.bat    text eol=crlf
+gradlew  text eol=lf
+
+*.png    binary
+*.svg    text
+*.jar    binary
+*.exe    binary

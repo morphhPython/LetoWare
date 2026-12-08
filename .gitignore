@@ -1,0 +1,36 @@
+# Build output
+build/
+out/
+dist/
+*.class
+
+# Gradle
+.gradle/
+gradle-app.setting
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+nbproject/
+
+# Local runs, logs, dumps
+run/
+logs/
+*.log
+*.err
+hs_err_pid*
+replay_pid*
+
+# Loader output: the jar is embedded at build time, the exe is built
+Loader/payload/*.jar
+!Loader/payload/.gitkeep
+LetoWareLoader.exe
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

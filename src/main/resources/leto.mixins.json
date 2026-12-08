@@ -1,0 +1,34 @@
+{
+  "required": true,
+  "package": "com.leto.ware.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientPlayerEntityMixin",
+    "KeyboardInputMixin",
+    "ClientPlayerInteractionManagerMixin",
+    "ClientConnectionMixin",
+    "MinecraftClientAccessor",
+    "GameRendererMixin",
+    "InGameHudMixin",
+    "ChatHudMixin",
+    "InputMixin",
+    "InputAccessor",
+    "EntitySlowMixin",
+    "LivingEntityRendererMixin",
+    "AbstractBlockStateMixin",
+    "ClientPlayNetworkHandlerMixin",
+    "ClientWorldMixin",
+    "EntityMixin",
+    "EntityHitboxDebugRendererMixin",
+    "TimerMixin",
+    "TitleScreenMixin",
+    "CameraMixin",
+    "LightmapMixin",
+    "EnvironmentAttributeMixin",
+    "CloudRendererMixin",
+    "PlayerEntitySpeedMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

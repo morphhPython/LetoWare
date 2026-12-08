@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "letoware",
+  "version": "${version}",
+  "name": "LetoWare",
+  "description": "LetoWare client - combat, movement, render, exploit. 1.21.11",
+  "authors": ["leto"],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/leto/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.leto.ware.LetoWare"]
+  },
+  "mixins": [
+    {
+      "config": "leto.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.10",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

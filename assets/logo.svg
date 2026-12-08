@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="LetoWare">
+  <title>LetoWare</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#132219"/>
+      <stop offset="0.55" stop-color="#0A120E"/>
+      <stop offset="1" stop-color="#050A07"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#7CFFBC"/>
+      <stop offset="0.45" stop-color="#2FD97A"/>
+      <stop offset="1" stop-color="#0F8A4B"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.42" r="0.62">
+      <stop offset="0" stop-color="#2FD97A" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#2FD97A" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="16" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#halo)"/>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="114.5" fill="none"
+        stroke="#2FD97A" stroke-opacity="0.22" stroke-width="3"/>
+  <rect x="22" y="22" width="468" height="468" rx="94" fill="none"
+        stroke="#7CFFBC" stroke-opacity="0.06" stroke-width="1.5"/>
+
+  <g filter="url(#glow)">
+    <path d="M158 106 H244 V316 H356 V400 H158 Z" fill="url(#mark)"/>
+  </g>
+
+  <path d="M158 106 H196 V400 H158 Z" fill="#B9FFD6" opacity="0.28"/>
+  <path d="M244 106 H282 L282 316 H244 Z" fill="#04120B" opacity="0.28"/>
+  <path d="M158 362 H356 V400 H158 Z" fill="#04120B" opacity="0.18"/>
+
+  <path d="M158 106 H244 L226 128 H180 V322 L158 340 Z" fill="#EAFFF2" opacity="0.18"/>
+
+  <circle cx="356" cy="138" r="9" fill="#7CFFBC"/>
+  <circle cx="388" cy="138" r="9" fill="#2FD97A" opacity="0.6"/>
+  <circle cx="420" cy="138" r="9" fill="#2FD97A" opacity="0.28"/>
+</svg>
