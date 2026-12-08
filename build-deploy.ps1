@@ -61,6 +61,11 @@ if (-not $jar) {
     throw 'no letoware jar in build\libs'
 }
 
+$modVersion = (Select-String -Path (Join-Path $root 'gradle.properties') -Pattern '^mod_version=(.+)$').Matches[0].Groups[1].Value.Trim()
+if ($jar.Name -ne "letoware-$modVersion.jar") {
+    throw "jar $($jar.Name) does not match mod_version $modVersion"
+}
+
 $payloadDir = Join-Path $root 'Loader\payload'
 New-Item -ItemType Directory -Force -Path $payloadDir | Out-Null
 $payload = Join-Path $payloadDir 'letoware.jar'
@@ -92,7 +97,10 @@ if ($Deploy) {
     )
     foreach ($dir in $targets) {
         if (Test-Path $dir) {
-            Copy-Item $payload (Join-Path $dir 'letoware-1.0.0.jar') -Force
+            Get-ChildItem $dir -Filter 'letoware-*.jar' -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -ne "letoware-$modVersion.jar" } |
+                Remove-Item -Force -ErrorAction SilentlyContinue
+            Copy-Item $payload (Join-Path $dir "letoware-$modVersion.jar") -Force
             Write-Host "deployed: $dir"
         }
     }

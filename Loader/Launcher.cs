@@ -411,7 +411,15 @@ namespace LetoWare.Loader
         private static void DropMods(Paths paths, Reporter log)
         {
             Directory.CreateDirectory(paths.Mods);
-            string clientPath = Path.Combine(paths.Mods, "letoware-1.0.0.jar");
+            // A jar from a previous build left in the instance would sit next to
+            // the fresh one and boot old modules, so stale LetoWare jars go first.
+            foreach (string stale in Directory.GetFiles(paths.Mods, "letoware-*.jar"))
+            {
+                try { File.Delete(stale); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            string clientPath = Path.Combine(paths.Mods, Program.ClientJarName);
             // Always replace: the loader ships a matching client and an old jar
             // left in the instance from a previous run would boot old modules.
             using (Stream stream = typeof(Launcher).Assembly.GetManifestResourceStream("letoware.jar"))

@@ -37,8 +37,13 @@ namespace LetoWare.Loader
     internal static class Program
     {
         internal const string AppName = "LetoWare";
-        internal const string Version = "1.0.0";
         internal const string GameVersion = "1.21.11";
+        private const string ClientResource = "letoware.jar";
+
+        // Read from the embedded client instead of a hand-edited constant, so the
+        // header, the mod file name and the Fabric profile can never disagree.
+        internal static readonly string Version = ReadEmbeddedVersion();
+        internal static readonly string ClientJarName = "letoware-" + Version + ".jar";
 
         [STAThread]
         private static void Main()
@@ -55,6 +60,43 @@ namespace LetoWare.Loader
                 MessageBox.Show(error == null ? "unknown error" : error.ToString(), "LetoWare loader");
             };
             Application.Run(new LoaderForm());
+        }
+
+        private static string ReadEmbeddedVersion()
+        {
+            try
+            {
+                using (Stream stream = typeof(Program).Assembly.GetManifestResourceStream(ClientResource))
+                {
+                    if (stream == null) return "unknown";
+                    using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
+                    {
+                        ZipArchiveEntry entry = archive.GetEntry("fabric.mod.json");
+                        if (entry == null) return "unknown";
+                        using (StreamReader reader = new StreamReader(entry.Open(), Encoding.UTF8))
+                        {
+                            return ParseVersion(reader.ReadToEnd());
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                return "unknown";
+            }
+        }
+
+        private static string ParseVersion(string json)
+        {
+            int key = json.IndexOf("\"version\"", StringComparison.Ordinal);
+            if (key < 0) return "unknown";
+            int colon = json.IndexOf(':', key);
+            if (colon < 0) return "unknown";
+            int start = json.IndexOf('"', colon + 1);
+            if (start < 0) return "unknown";
+            int end = json.IndexOf('"', start + 1);
+            if (end < 0) return "unknown";
+            return json.Substring(start + 1, end - start - 1);
         }
     }
 
