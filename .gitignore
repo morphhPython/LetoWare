@@ -25,10 +25,9 @@ logs/
 hs_err_pid*
 replay_pid*
 
-# Loader output: the jar is embedded at build time, the exe is built
+# Loader output: the jar is embedded at build time
 Loader/payload/*.jar
 !Loader/payload/.gitkeep
-LetoWareLoader.exe
 
 # OS
 Thumbs.db

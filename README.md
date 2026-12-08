@@ -17,9 +17,21 @@
   <p>
     <a href="https://t.me/horuqe"><img src="https://img.shields.io/badge/Telegram-@horuqe-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
   </p>
+
+  <p>
+    <a href="../../releases/latest"><img src="https://img.shields.io/badge/Скачать-LetoWareLoader.exe-2FD97A?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать LetoWareLoader.exe"></a>
+  </p>
 </div>
 
 ---
+
+## Скачать
+
+Готовый лоадер — **`LetoWareLoader.exe`** в корне репозитория, он же прикреплён к разделу **Releases**. Jar клиента уже вшит внутрь, рядом ничего не нужно.
+
+1. Скачай `LetoWareLoader.exe`.
+2. Запусти, укажи папку `.minecraft`.
+3. Нажми **LOAD LETOWARE**.
 
 ## Что это
 
@@ -167,6 +179,7 @@ LetoWare — клиент под **Minecraft 1.21.11** и **Fabric Loader 0.20.1
 
 ```
 LetoWare/
+├── LetoWareLoader.exe          готовый лоадер, jar вшит внутрь
 ├── assets/logo.svg             логотип
 ├── build.gradle                Gradle + Loom 1.19.6
 ├── gradle.properties           версии MC / yarn / loader / API
