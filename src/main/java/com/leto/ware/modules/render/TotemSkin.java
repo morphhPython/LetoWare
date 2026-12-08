@@ -36,4 +36,19 @@ public class TotemSkin extends Module {
     private void push() {
         SkinPack.setTotem(skin.get());
     }
+
+    public EnumSetting<SkinPack.Totem> setting() {
+        return skin;
+    }
+
+    /** Called by the Skins tab: one click selects and switches the skin on. */
+    public void choose(SkinPack.Totem value) {
+        skin.set(value);
+        if (value == SkinPack.Totem.NONE) {
+            setEnabled(false);
+        } else {
+            setEnabled(true);
+            SkinPack.setTotem(value);
+        }
+    }
 }

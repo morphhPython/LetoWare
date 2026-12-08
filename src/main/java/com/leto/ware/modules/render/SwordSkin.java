@@ -36,4 +36,19 @@ public class SwordSkin extends Module {
     private void push() {
         SkinPack.setSword(skin.get());
     }
+
+    public EnumSetting<SkinPack.Sword> setting() {
+        return skin;
+    }
+
+    /** Called by the Skins tab: one click selects and switches the skin on. */
+    public void choose(SkinPack.Sword value) {
+        skin.set(value);
+        if (value == SkinPack.Sword.NONE) {
+            setEnabled(false);
+        } else {
+            setEnabled(true);
+            SkinPack.setSword(value);
+        }
+    }
 }

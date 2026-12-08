@@ -3,6 +3,9 @@ package com.leto.ware.gui;
 import com.leto.ware.LetoWare;
 import com.leto.ware.module.Category;
 import com.leto.ware.module.Module;
+import com.leto.ware.modules.render.BowSkin;
+import com.leto.ware.modules.render.SwordSkin;
+import com.leto.ware.modules.render.TotemSkin;
 import com.leto.ware.radio.RadioManager;
 import com.leto.ware.render.Render2D;
 import com.leto.ware.setting.BoolSetting;
@@ -13,6 +16,7 @@ import com.leto.ware.setting.MultiSetting;
 import com.leto.ware.setting.NumberSetting;
 import com.leto.ware.setting.Setting;
 import com.leto.ware.theme.Palette;
+import com.leto.ware.util.SkinPack;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -66,6 +70,10 @@ public class ClickGUI extends Screen {
     private float radioVolumeY;
     private float radioVolumeW;
     private float radioPauseY;
+
+    /** Skins tab: which weapon class is on screen, plus the last frame's grid. */
+    private String skinPage = "Knives";
+    private final List<SkinCell> skinCells = new ArrayList<>();
 
     /** Accent swatches offered under Themes; the client repaints live on click. */
     private static final int[] ACCENTS = {
@@ -287,22 +295,12 @@ public class ClickGUI extends Screen {
             drawRadio(ctx, palette, mouseX, mouseY);
             return;
         }
+        if (selected.equals("Skins")) {
+            drawSkins(ctx, palette, mouseX, mouseY);
+            return;
+        }
 
         float headerPad = 0;
-        if (selected.equals("Skins")) {
-            // The pack lives on disk, so the tab states where the own images go
-            // instead of making the user guess the path.
-            headerPad = 36;
-            float hx = contentX() + 14;
-            float hy = contentY() + 8;
-            Render2D.rounded(ctx, hx, hy, contentW() - 28, 28, 6, palette.alpha(palette.card(), 190));
-            Render2D.rounded(ctx, hx, hy, 3, 28, 2, palette.accent());
-            Render2D.text(ctx, "custom images", hx + 12, hy + 4, palette.text());
-            Render2D.label(ctx, trimText(
-                            com.leto.ware.config.ConfigManager.home().resolve("skins").toString(),
-                            contentW() - 60),
-                    hx + 12, hy + 15, palette.textMuted());
-        }
 
         float cx = contentX() + 12;
         float cy = contentY() + 8 + headerPad;
@@ -344,6 +342,134 @@ public class ClickGUI extends Screen {
     }
 
     private float maxScroll;
+
+    // ------------------------------------------------------------------ skins
+
+    /**
+     * Visual skin picker. Every preset is a card with its real texture drawn on
+     * it, so the choice is made the way it is made in CS: look at the thing,
+     * click the thing. The first card on each page turns the skin off.
+     */
+    private void drawSkins(DrawContext ctx, Palette palette, int mouseX, int mouseY) {
+        skinCells.clear();
+        float x = contentX() + 14;
+        float y = contentY() + 10;
+
+        String[] pages = {"Knives", "Bows", "Totems"};
+        float cursor = x;
+        for (String page : pages) {
+            float w = Render2D.textWidth(page) + 22;
+            boolean active = skinPage.equals(page);
+            boolean hover = Render2D.hovered(mouseX, mouseY, cursor, y, w, 20);
+            Render2D.rounded(ctx, cursor, y, w, 20, 6, active ? palette.accentSoft()
+                    : hover ? palette.alpha(palette.cardHover(), 220) : palette.alpha(palette.card(), 170));
+            Render2D.text(ctx, page, cursor + 11, y + 6, active ? palette.text() : palette.textDim());
+            cursor += w + 6;
+        }
+        Render2D.textRight(ctx, currentSkin().toLowerCase(Locale.ROOT),
+                contentX() + contentW() - 16, y + 6, palette.accent());
+
+        List<SkinOption> options = skinOptions();
+        float gap = 8;
+        float cardW = (contentW() - 28 - gap * 2) / 3f;
+        float cardH = 86;
+        float gridY = y + 28;
+
+        for (int i = 0; i < options.size(); i++) {
+            SkinOption option = options.get(i);
+            float cx = x + (i % 3) * (cardW + gap);
+            float cy = gridY + (i / 3) * (cardH + gap);
+            boolean hover = Render2D.hovered(mouseX, mouseY, cx, cy, cardW, cardH);
+
+            Render2D.rounded(ctx, cx, cy, cardW, cardH, 8,
+                    option.selected() ? palette.accent() : palette.alpha(palette.card(), 180));
+            Render2D.rounded(ctx, cx + 1, cy + 1, cardW - 2, cardH - 2, 7,
+                    hover ? palette.alpha(palette.cardHover(), 240) : palette.alpha(palette.card(), 210));
+
+            float preview = 46;
+            float px = cx + (cardW - preview) / 2f;
+            float py = cy + 10;
+            if (option.art() != null) {
+                SkinPreview.draw(ctx, option.group() + "/" + option.key(), option.art(), px, py, preview);
+            } else {
+                Render2D.border(ctx, px, py, preview, preview, 1, palette.alpha(palette.border(), 150));
+                Render2D.textCentered(ctx, option.note(), cx + cardW / 2f, py + preview / 2f - 4,
+                        palette.textMuted());
+            }
+            Render2D.textCentered(ctx, option.label(), cx + cardW / 2f, cy + cardH - 18,
+                    option.selected() ? palette.accent() : palette.text());
+
+            skinCells.add(new SkinCell(i, cx, cy, cardW, cardH));
+        }
+
+        Render2D.text(ctx, "images: " + trimText(
+                        com.leto.ware.config.ConfigManager.home().resolve("skins").toString(),
+                        contentW() - 70),
+                x, contentY() + contentH() - 16, palette.textMuted());
+    }
+
+    private List<SkinOption> skinOptions() {
+        List<SkinOption> out = new ArrayList<>();
+        if (skinPage.equals("Bows")) {
+            BowSkin module = LetoWare.get().modules().get(BowSkin.class);
+            for (SkinPack.Bow value : SkinPack.Bow.values()) {
+                out.add(new SkinOption("Bows", skinLabel(value), SkinPack.artKey(value),
+                        SkinPack.previewBow(value), module.setting().get() == value, "no png"));
+            }
+        } else if (skinPage.equals("Totems")) {
+            TotemSkin module = LetoWare.get().modules().get(TotemSkin.class);
+            for (SkinPack.Totem value : SkinPack.Totem.values()) {
+                out.add(new SkinOption("Totems", skinLabel(value), SkinPack.artKey(value),
+                        SkinPack.previewTotem(value), module.setting().get() == value, "no png"));
+            }
+        } else {
+            SwordSkin module = LetoWare.get().modules().get(SwordSkin.class);
+            for (SkinPack.Sword value : SkinPack.Sword.values()) {
+                out.add(new SkinOption("Knives", skinLabel(value), SkinPack.artKey(value),
+                        SkinPack.previewSword(value), module.setting().get() == value, "no png"));
+            }
+        }
+        return out;
+    }
+
+    private String currentSkin() {
+        return switch (skinPage) {
+            case "Bows" -> LetoWare.get().modules().get(BowSkin.class).setting().displayValue();
+            case "Totems" -> LetoWare.get().modules().get(TotemSkin.class).setting().displayValue();
+            default -> LetoWare.get().modules().get(SwordSkin.class).setting().displayValue();
+        };
+    }
+
+    private void applySkin(int index) {
+        switch (skinPage) {
+            case "Bows" -> {
+                SkinPack.Bow[] values = SkinPack.Bow.values();
+                if (index >= 0 && index < values.length) {
+                    LetoWare.get().modules().get(BowSkin.class).choose(values[index]);
+                }
+            }
+            case "Totems" -> {
+                SkinPack.Totem[] values = SkinPack.Totem.values();
+                if (index >= 0 && index < values.length) {
+                    LetoWare.get().modules().get(TotemSkin.class).choose(values[index]);
+                }
+            }
+            default -> {
+                SkinPack.Sword[] values = SkinPack.Sword.values();
+                if (index >= 0 && index < values.length) {
+                    LetoWare.get().modules().get(SwordSkin.class).choose(values[index]);
+                }
+            }
+        }
+    }
+
+    private static String skinLabel(Enum<?> value) {
+        if (value.name().equals("NONE")) {
+            return "Off";
+        }
+        String raw = value.name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return Character.toUpperCase(raw.charAt(0)) + raw.substring(1);
+    }
 
     private void drawCard(DrawContext ctx, Palette palette, Module module, float x, float y, float w,
                           float h, boolean hover, int mouseX, int mouseY) {
@@ -874,6 +1000,27 @@ public class ClickGUI extends Screen {
             return true;
         }
 
+        // skins: page pills first, then the card that was clicked
+        if (selected.equals("Skins")) {
+            float py = contentY() + 10;
+            float cursor = contentX() + 14;
+            for (String page : new String[]{"Knives", "Bows", "Totems"}) {
+                float w = Render2D.textWidth(page) + 22;
+                if (Render2D.hovered(mouseX, mouseY, cursor, py, w, 20)) {
+                    skinPage = page;
+                    return true;
+                }
+                cursor += w + 6;
+            }
+            for (SkinCell cell : skinCells) {
+                if (Render2D.hovered(mouseX, mouseY, cell.x(), cell.y(), cell.w(), cell.h())) {
+                    applySkin(cell.index());
+                    return true;
+                }
+            }
+            return true;
+        }
+
         // theme swatches
         if (selected.equals("Themes")) {
             float ty = contentY() + 32;
@@ -1148,5 +1295,12 @@ public class ClickGUI extends Screen {
     }
 
     public record SettingRow(Setting<?> setting, float x, float y, float w, float h) {
+    }
+
+    private record SkinCell(int index, float x, float y, float w, float h) {
+    }
+
+    private record SkinOption(String group, String label, String key,
+                              java.awt.image.BufferedImage art, boolean selected, String note) {
     }
 }

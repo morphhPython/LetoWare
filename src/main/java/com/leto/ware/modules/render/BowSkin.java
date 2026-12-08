@@ -33,4 +33,19 @@ public class BowSkin extends Module {
     private void push() {
         SkinPack.setBow(skin.get());
     }
+
+    public EnumSetting<SkinPack.Bow> setting() {
+        return skin;
+    }
+
+    /** Called by the Skins tab: one click selects and switches the skin on. */
+    public void choose(SkinPack.Bow value) {
+        skin.set(value);
+        if (value == SkinPack.Bow.NONE) {
+            setEnabled(false);
+        } else {
+            setEnabled(true);
+            SkinPack.setBow(value);
+        }
+    }
 }

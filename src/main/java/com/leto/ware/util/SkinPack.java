@@ -4,7 +4,9 @@ import com.leto.ware.LetoWare;
 import com.leto.ware.config.ConfigManager;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.GameOptions;
+import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourcePackManager;
+import net.minecraft.util.Identifier;
 
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
@@ -99,6 +101,7 @@ public final class SkinPack {
     private static long failedAt;
     private static boolean foldersReady;
     private static int settleTicks;
+    private static long verifyAt;
 
     private SkinPack() {
     }
@@ -146,6 +149,10 @@ public final class SkinPack {
             settleTicks++;
             return;
         }
+        if (verifyAt != 0 && System.currentTimeMillis() >= verifyAt) {
+            verifyAt = 0;
+            verify(client);
+        }
         ensureFolders();
         String key = stateKey();
         if (key.equals(appliedKey)) {
@@ -157,9 +164,29 @@ public final class SkinPack {
         if (apply(client, key)) {
             appliedKey = key;
             failedKey = "";
+            // Give the async reload a moment, then log which pack actually serves
+            // a sword texture - the one line that says whether skins are live.
+            verifyAt = System.currentTimeMillis() + 1500L;
         } else {
             failedKey = key;
             failedAt = System.currentTimeMillis();
+        }
+    }
+
+    private static void verify(MinecraftClient client) {
+        try {
+            List<Resource> chain = client.getResourceManager()
+                    .getAllResources(Identifier.ofVanilla("textures/item/iron_sword.png"));
+            StringBuilder packs = new StringBuilder();
+            for (Resource resource : chain) {
+                if (packs.length() > 0) {
+                    packs.append(", ");
+                }
+                packs.append(resource.getPackId());
+            }
+            LetoWare.LOG.info("LetoWare skins: iron_sword texture chain [{}]", packs);
+        } catch (RuntimeException e) {
+            LetoWare.LOG.warn("LetoWare skins: texture probe failed", e);
         }
     }
 
@@ -247,9 +274,9 @@ public final class SkinPack {
     }
 
     /**
-     * Puts the pack at the head of the enabled list: resource resolution walks
-     * that list in order and the first match wins, so appending it through
-     * {@code enable()} alone would leave vanilla textures on top.
+     * Puts the pack at the end of the enabled list. Namespace lookup walks that
+     * list backwards and the last pack wins, so appending is what beats vanilla;
+     * inserting at the head (the first version did) left the pack underneath it.
      */
     private static boolean enable(MinecraftClient client) {
         ResourcePackManager manager = client.getResourcePackManager();
@@ -262,7 +289,7 @@ public final class SkinPack {
 
         List<String> wanted = new ArrayList<>(options.resourcePacks);
         wanted.remove(PACK_ID);
-        wanted.add(0, PACK_ID);
+        wanted.add(PACK_ID);
 
         boolean sameList = options.resourcePacks.equals(wanted);
         boolean sameManager = manager.getEnabledIds().contains(PACK_ID);
@@ -317,12 +344,12 @@ public final class SkinPack {
         }
 
         if (bow != Bow.NONE) {
-            BufferedImage base = bowImage(0);
+            BufferedImage base = bowImage(bow, 0);
             if (base == null) {
                 missing("bow.png");
             } else {
                 for (int frame = 0; frame < BOW_ITEMS.length; frame++) {
-                    BufferedImage frameImage = bowImage(frame);
+                    BufferedImage frameImage = bowImage(bow, frame);
                     writePng(items.resolve(BOW_ITEMS[frame] + ".png"),
                             frameImage == null ? base : frameImage);
                     written++;
@@ -331,7 +358,7 @@ public final class SkinPack {
         }
 
         if (totem != Totem.NONE) {
-            BufferedImage image = totemImage();
+            BufferedImage image = totemImage(totem);
             if (image == null) {
                 missing("totem.png");
             } else {
@@ -374,6 +401,35 @@ public final class SkinPack {
         }
     }
 
+    // ---------------------------------------------------------------- preview
+
+    /** Art for the GUI grid; null when there is nothing to draw. */
+    public static BufferedImage previewSword(Sword style) {
+        return style == Sword.NONE ? null : swordImage(style);
+    }
+
+    public static BufferedImage previewBow(Bow style) {
+        return style == Bow.NONE ? null : bowImage(style, 0);
+    }
+
+    public static BufferedImage previewTotem(Totem style) {
+        return style == Totem.NONE ? null : totemImage(style);
+    }
+
+    /** Cache key that changes with a custom image, so previews refresh. */
+    public static String artKey(Object style) {
+        if (style == Sword.CUSTOM) {
+            return "CUSTOM:" + stamp("sword.png");
+        }
+        if (style == Bow.CUSTOM) {
+            return "CUSTOM:" + stamp("bow.png");
+        }
+        if (style == Totem.CUSTOM) {
+            return "CUSTOM:" + stamp("totem.png");
+        }
+        return String.valueOf(style);
+    }
+
     // ---------------------------------------------------------------- custom art
 
     /**
@@ -409,8 +465,7 @@ public final class SkinPack {
 
     // ---------------------------------------------------------------- presets
 
-    private static BufferedImage swordImage(Sword style) {
-        if (style == Sword.CUSTOM) {
+    public static BufferedImage swordImage(Sword style) {        if (style == Sword.CUSTOM) {
             return custom("sword.png", 64);
         }
 
@@ -522,8 +577,8 @@ public final class SkinPack {
         return canvas.image;
     }
 
-    private static BufferedImage bowImage(int frame) {
-        if (bow == Bow.CUSTOM) {
+    public static BufferedImage bowImage(Bow style, int frame) {
+        if (style == Bow.CUSTOM) {
             // One user image covers the base bow and all three draw frames; the
             // string is not redrawn, the picture is exactly what was dropped in.
             return custom("bow.png", 64);
@@ -533,7 +588,7 @@ public final class SkinPack {
         int light;
         int string;
         int wrap;
-        switch (bow) {
+        switch (style) {
             case AWP -> {
                 wood = 0xFF4B5D3A;
                 light = 0xFF7C8F62;
@@ -587,8 +642,8 @@ public final class SkinPack {
         return canvas.image;
     }
 
-    private static BufferedImage totemImage() {
-        if (totem == Totem.CUSTOM) {
+    public static BufferedImage totemImage(Totem style) {
+        if (style == Totem.CUSTOM) {
             return custom("totem.png", 64);
         }
 
