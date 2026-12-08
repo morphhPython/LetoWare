@@ -19,7 +19,7 @@
   </p>
 
   <p>
-    <a href="../../releases/latest"><img src="https://img.shields.io/badge/Скачать-LetoWareLoader.exe-2FD97A?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать LetoWareLoader.exe"></a>
+    <a href="https://github.com/morphhPython/LetoWare/releases/latest"><img src="https://img.shields.io/badge/Скачать-LetoWareLoader.exe-2FD97A?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать LetoWareLoader.exe"></a>
   </p>
 </div>
 
