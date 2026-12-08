@@ -10,7 +10,7 @@
     <img src="https://img.shields.io/badge/Minecraft-1.21.11-3C8527?style=for-the-badge&logo=minecraft&logoColor=white" alt="Minecraft 1.21.11">
     <img src="https://img.shields.io/badge/Fabric-0.20.1-DBB69B?style=for-the-badge" alt="Fabric Loader 0.20.1">
     <img src="https://img.shields.io/badge/Java-21-E76F00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21">
-    <img src="https://img.shields.io/badge/version-1.1.1-2FD97A?style=for-the-badge" alt="1.1.1">
+    <img src="https://img.shields.io/badge/version-1.1.2-2FD97A?style=for-the-badge" alt="1.1.2">
     <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-B0413E?style=for-the-badge" alt="All Rights Reserved">
   </p>
 
@@ -47,7 +47,7 @@
 ## Установка вручную
 
 1. Установи **Fabric Loader 0.20.1+** для Minecraft **1.21.11**.
-2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-1.1.1.jar` в `.minecraft/mods`.
+2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-1.1.2.jar` в `.minecraft/mods`.
 3. Запусти профиль Fabric.
 
 ## Модули
@@ -148,7 +148,7 @@
 ```
 .minecraft/
 ├── mods/
-│   └── letoware-1.1.1.jar
+│   └── letoware-1.1.2.jar
 ├── config/letoware/
 │   ├── configs/<name>.json     модули, бинды, настройки, HUD
 │   ├── auth.txt                пароль AutoLogin
@@ -168,7 +168,7 @@
 ```powershell
 # только мод
 .\gradlew.bat build
-# jar: build\libs\letoware-1.1.1.jar
+# jar: build\libs\letoware-1.1.2.jar
 ```
 
 Полная сборка — мод, лоадер и свежий exe в корне:

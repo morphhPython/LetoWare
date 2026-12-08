@@ -222,6 +222,8 @@ public class ClickGUI extends Screen {
         Render2D.text(ctx, "leto", x + 29, y + 4, palette.text());
         Render2D.text(ctx, "ware", x + 29 + Render2D.textWidth("leto"), y + 4, palette.accent());
         Render2D.text(ctx, "1.21.11", x + 29, y + 13, palette.textMuted());
+        Render2D.text(ctx, "v" + LetoWare.VERSION, x + 29 + Render2D.textWidth("1.21.11  "),
+                y + 13, palette.accent());
 
         float cy = y + 38;
         Render2D.label(ctx, "general", x, cy, palette.textMuted());

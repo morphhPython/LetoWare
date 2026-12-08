@@ -38,14 +38,20 @@ final class SkinPreview {
         if (image == null) {
             return;
         }
-        Identifier id = texture(key, image);
-        int[] size_ = SIZES.get(key);
-        if (id == null || size_ == null) {
-            return;
+        try {
+            Identifier id = texture(key, image);
+            int[] dims = SIZES.get(key);
+            if (id == null || dims == null) {
+                return;
+            }
+            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, id,
+                    Math.round(x), Math.round(y), 0f, 0f,
+                    Math.round(size), Math.round(size), dims[0], dims[1]);
+        } catch (RuntimeException e) {
+            // A menu must never take the game down; a missing thumbnail is cosmetic.
+            LetoWare.LOG.warn("LetoWare skins: preview draw failed for {}", key, e);
+            IDS.remove(key);
         }
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, id,
-                Math.round(x), Math.round(y), 0f, 0f,
-                Math.round(size), Math.round(size), size_[0], size_[1]);
     }
 
     private static Identifier texture(String key, BufferedImage image) {
