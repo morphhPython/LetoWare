@@ -117,7 +117,7 @@ public class PopCounterHUD extends HudElement {
         int count = shown();
         float height = 13 + count * 10;
 
-        Render2D.rounded(ctx, 0, 0, 118, height, 5, palette.alpha(palette.card(), 205));
+        Render2D.glass(ctx, 0, 0, 118, height, 5, 0f);
         Render2D.rounded(ctx, 5, 4, 5, 5, 1, palette.accent());
         Render2D.label(ctx, "pops", 14, 3, palette.textMuted());
         if (total.value()) {

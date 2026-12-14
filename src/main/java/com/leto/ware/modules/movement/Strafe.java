@@ -18,12 +18,13 @@ public class Strafe extends Module {
 
     private final NumberSetting boost = number("Boost", "Sideways acceleration per tick.", 0.055, 0.005, 0.20, 0.005);
     private final NumberSetting cap = number("Cap", "Maximum horizontal speed added.", 0.30, 0.05, 0.60, 0.01);
-    private final BoolSetting bypass = bool("Bypass", "Clamp the nudge to the detected anti-cheat.", true);
+    private final BoolSetting clamp = bool("Clamp", "Keep the nudge inside the anticheat ceiling.", true);
     private final BoolSetting airOnly = bool("Air only", "Apply while airborne.", true);
     private final BoolSetting preserveSprint = bool("Sprint", "Only while sprinting.", false);
 
     public Strafe() {
         super("Strafe", "Sideways movement assist.", Category.MOVEMENT);
+        withBypass();
     }
 
     @Override
@@ -49,7 +50,7 @@ public class Strafe extends Module {
         double rightZ = Math.sin(yaw);
 
         double limit = cap.value();
-        if (bypass.value()) {
+        if (clamp.value()) {
             // Anything past what the profile allows for speed is what gets pulled
             // back, so the added nudge cannot push the speed value over the cap.
             limit = Math.min(limit, Math.max(0.01, (com.leto.ware.module.Module.profileOf(Strafe.class).speedCap() - 1.0) * 0.5));

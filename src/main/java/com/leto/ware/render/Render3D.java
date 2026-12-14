@@ -1,6 +1,7 @@
 package com.leto.ware.render;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
@@ -12,10 +13,36 @@ import net.minecraft.util.math.Vec3d;
  * World-space drawing. Every primitive takes world coordinates and subtracts the
  * camera position here, because the world render matrix is already camera-local.
  *
- * 1.21.11 replaced the old RenderLayer line factories with RenderLayers constants,
- * so both the layer and the flush target live in one place.
+ * <p>1.21.11 replaced the old RenderLayer line factories with RenderLayers
+ * constants, so both the layer and the flush target live in one place.
+ *
+ * <p>Two things make this cheap enough to call a thousand times a frame:
+ *
+ * <ul>
+ *   <li>the camera position is resolved once in {@link #beginFrame}, not once
+ *   per vertex, and</li>
+ *   <li>lines are submitted to the immediate buffer and flushed once in
+ *   {@link #endFrame}. The old version called {@code draw()} inside {@code line},
+ *   which meant one draw call per line - a hit effect with thirty rings was
+ *   thirty full buffer flushes inside a single frame.</li>
+ * </ul>
+ *
+ * <p>Outside a begin/end frame the primitives still work: the camera is picked
+ * up lazily and the buffer is flushed on the spot, so a one-off draw from a
+ * command or a debug overlay cannot leave geometry sitting in the buffer.
  */
 public final class Render3D {
+
+    private static double camX;
+    private static double camY;
+    private static double camZ;
+    private static double eyeX;
+    private static double eyeY;
+    private static double eyeZ;
+    private static boolean eyeValid;
+    private static boolean frame;
+    private static boolean linesDirty;
+    private static boolean fillDirty;
 
     private Render3D() {
     }
@@ -24,8 +51,63 @@ public final class Render3D {
         return MinecraftClient.getInstance();
     }
 
-    private static Vec3d cam() {
-        return mc().gameRenderer.getCamera().getCameraPos();
+    // ------------------------------------------------------------------ frame
+
+    /**
+     * Opens a world draw frame. Called from the AFTER_ENTITIES hook, which is the
+     * one point in the frame where the entity buffers are still open and the
+     * camera for this frame is already final.
+     */
+    public static void beginFrame(Camera camera) {
+        Vec3d position = camera.getCameraPos();
+        camX = position.x;
+        camY = position.y;
+        camZ = position.z;
+        frame = true;
+        linesDirty = false;
+        fillDirty = false;
+        MinecraftClient client = mc();
+        // Eye position is read here once; every inRange call in the frame reuses
+        // it, and getEyePos() allocates a fresh Vec3d per call.
+        if (client.player != null) {
+            Vec3d eye = client.player.getEyePos();
+            eyeX = eye.x;
+            eyeY = eye.y;
+            eyeZ = eye.z;
+            eyeValid = true;
+        } else {
+            eyeValid = false;
+        }
+    }
+
+    /** Flushes whatever this frame submitted, then drops the cached camera. */
+    public static void endFrame() {
+        flush();
+        frame = false;
+        eyeValid = false;
+    }
+
+    /** Submits the batched geometry. Safe to call twice; empty frames do nothing. */
+    public static void flush() {
+        VertexConsumerProvider.Immediate consumers = consumers();
+        if (linesDirty) {
+            consumers.draw(RenderLayers.LINES);
+            linesDirty = false;
+        }
+        if (fillDirty) {
+            consumers.draw(RenderLayers.debugFilledBox());
+            fillDirty = false;
+        }
+    }
+
+    private static void ensureCamera() {
+        if (frame) {
+            return;
+        }
+        Vec3d position = mc().gameRenderer.getCamera().getCameraPos();
+        camX = position.x;
+        camY = position.y;
+        camZ = position.z;
     }
 
     private static VertexConsumerProvider.Immediate consumers() {
@@ -39,31 +121,55 @@ public final class Render3D {
     }
 
     public static void line(Vec3d from, Vec3d to, int color, RenderLayer layer) {
-        Vec3d cam = cam();
-        Vec3d a = from.subtract(cam);
-        Vec3d b = to.subtract(cam);
-        Vec3d dir = b.subtract(a).normalize();
+        ensureCamera();
+        double x1 = from.x - camX;
+        double y1 = from.y - camY;
+        double z1 = from.z - camZ;
+        double x2 = to.x - camX;
+        double y2 = to.y - camY;
+        double z2 = to.z - camZ;
 
-        VertexConsumerProvider.Immediate consumers = consumers();
-        VertexConsumer vc = consumers.getBuffer(layer);
-        vc.vertex((float) a.x, (float) a.y, (float) a.z)
-                .color(color)
-                .normal((float) dir.x, (float) dir.y, (float) dir.z)
-                .lineWidth(1.0f);
-        vc.vertex((float) b.x, (float) b.y, (float) b.z)
-                .color(color)
-                .normal((float) dir.x, (float) dir.y, (float) dir.z)
-                .lineWidth(1.0f);
-        consumers.draw(layer);
+        double nx = x2 - x1;
+        double ny = y2 - y1;
+        double nz = z2 - z1;
+        double length = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (length < 1.0E-4) {
+            // A zero-length segment has no normal; vanilla still wants one.
+            nx = 0.0;
+            ny = 1.0;
+            nz = 0.0;
+        } else {
+            nx /= length;
+            ny /= length;
+            nz /= length;
+        }
+
+        VertexConsumer vc = consumers().getBuffer(layer);
+        float fx1 = (float) x1;
+        float fy1 = (float) y1;
+        float fz1 = (float) z1;
+        float fnx = (float) nx;
+        float fny = (float) ny;
+        float fnz = (float) nz;
+        vc.vertex(fx1, fy1, fz1).color(color).normal(fnx, fny, fnz).lineWidth(1.0f);
+        vc.vertex((float) x2, (float) y2, (float) z2).color(color).normal(fnx, fny, fnz).lineWidth(1.0f);
+
+        if (layer == RenderLayers.LINES) {
+            linesDirty = true;
+            if (!frame) {
+                flush();
+            }
+        } else {
+            consumers().draw(layer);
+        }
     }
 
     public static void box(Box box, int color) {
-        Vec3d cam = cam();
-        VertexConsumerProvider.Immediate consumers = consumers();
-        VertexConsumer vc = consumers.getBuffer(RenderLayers.LINES);
+        ensureCamera();
+        VertexConsumer vc = consumers().getBuffer(RenderLayers.LINES);
 
-        double x1 = box.minX - cam.x, y1 = box.minY - cam.y, z1 = box.minZ - cam.z;
-        double x2 = box.maxX - cam.x, y2 = box.maxY - cam.y, z2 = box.maxZ - cam.z;
+        double x1 = box.minX - camX, y1 = box.minY - camY, z1 = box.minZ - camZ;
+        double x2 = box.maxX - camX, y2 = box.maxY - camY, z2 = box.maxZ - camZ;
 
         // bottom
         edge(vc, x1, y1, z1, x2, y1, z1, color);
@@ -81,7 +187,10 @@ public final class Render3D {
         edge(vc, x2, y1, z2, x2, y2, z2, color);
         edge(vc, x1, y1, z2, x1, y2, z2, color);
 
-        consumers.draw(RenderLayers.LINES);
+        linesDirty = true;
+        if (!frame) {
+            flush();
+        }
     }
 
     /** Box with a thicker outline - translucent line layer, drawn on top. */
@@ -109,12 +218,12 @@ public final class Render3D {
     // ------------------------------------------------------------------ fills
 
     public static void filledBox(Box box, int color) {
-        Vec3d cam = cam();
+        ensureCamera();
         VertexConsumerProvider.Immediate consumers = consumers();
         VertexConsumer vc = consumers.getBuffer(RenderLayers.debugFilledBox());
 
-        float x1 = (float) (box.minX - cam.x), y1 = (float) (box.minY - cam.y), z1 = (float) (box.minZ - cam.z);
-        float x2 = (float) (box.maxX - cam.x), y2 = (float) (box.maxY - cam.y), z2 = (float) (box.maxZ - cam.z);
+        float x1 = (float) (box.minX - camX), y1 = (float) (box.minY - camY), z1 = (float) (box.minZ - camZ);
+        float x2 = (float) (box.maxX - camX), y2 = (float) (box.maxY - camY), z2 = (float) (box.maxZ - camZ);
 
         quad(vc, x1, y1, z1, x2, y1, z1, x2, y2, z1, x1, y2, z1, color);
         quad(vc, x2, y1, z2, x1, y1, z2, x1, y2, z2, x2, y2, z2, color);
@@ -123,7 +232,10 @@ public final class Render3D {
         quad(vc, x1, y2, z1, x2, y2, z1, x2, y2, z2, x1, y2, z2, color);
         quad(vc, x1, y1, z2, x2, y1, z2, x2, y1, z1, x1, y1, z1, color);
 
-        consumers.draw(RenderLayers.debugFilledBox());
+        fillDirty = true;
+        if (!frame) {
+            flush();
+        }
     }
 
     private static void quad(VertexConsumer vc, float x1, float y1, float z1, float x2, float y2, float z2,
@@ -148,6 +260,22 @@ public final class Render3D {
     /** Render distance gate so far-away ESP does not spam the buffer. */
     public static boolean inRange(Vec3d pos, double range) {
         MinecraftClient mc = mc();
-        return mc.player != null && mc.player.getEyePos().squaredDistanceTo(pos) <= range * range;
+        if (mc.player == null) {
+            return false;
+        }
+        double dx;
+        double dy;
+        double dz;
+        if (eyeValid) {
+            dx = pos.x - eyeX;
+            dy = pos.y - eyeY;
+            dz = pos.z - eyeZ;
+        } else {
+            Vec3d eye = mc.player.getEyePos();
+            dx = pos.x - eye.x;
+            dy = pos.y - eye.y;
+            dz = pos.z - eye.z;
+        }
+        return dx * dx + dy * dy + dz * dz <= range * range;
     }
 }

@@ -31,7 +31,7 @@ public class ArmorHUD extends HudElement {
             return;
         }
         Palette palette = LetoWare.get().themes().current();
-        Render2D.rounded(ctx, 0, 0, 76, 20, 5, palette.alpha(palette.card(), 190));
+        Render2D.glass(ctx, 0, 0, 76, 20, 5, 0f);
 
         float x = 6;
         for (int i = 3; i >= 0; i--) {

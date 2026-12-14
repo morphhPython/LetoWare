@@ -33,7 +33,7 @@ public class RadioHUD extends HudElement {
         Palette palette = LetoWare.get().themes().current();
         RadioManager radio = RadioManager.get();
 
-        Render2D.rounded(ctx, 0, 0, 196, 34, 6, palette.alpha(palette.card(), 210));
+        Render2D.glass(ctx, 0, 0, 196, 34, 6, 0f);
         Render2D.rounded(ctx, 0, 0, 2.5f, 34, 2, palette.accent());
 
         Render2D.label(ctx, "leto radio", 9, 5, palette.textMuted());

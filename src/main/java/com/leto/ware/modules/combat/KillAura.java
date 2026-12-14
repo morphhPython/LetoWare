@@ -112,6 +112,8 @@ public class KillAura extends Module {
     private final NumberSetting switchDelay = number("Switch delay", "Milliseconds between target swaps.", 150, 0, 1000, 10, "ms");
     private final NumberSetting aimSpeed = number("Aim speed", "Maximum turn, degrees per tick.", 14.0, 1.0, 40.0, 0.5, " deg");
     private final NumberSetting smoothing = number("Smoothing", "Higher ramps the turn in and out longer.", 4.0, 0.0, 10.0, 0.1);
+    private final NumberSetting chargeFloor = number("Charge", "1.9 mode: minimum attack cooldown before a swing.", 0.93, 0.5, 1.0, 0.01);
+    private final NumberSetting spread = number("Spread", "Aim point spread inside the hitbox.", 0.35, 0.0, 1.0, 0.05);
 
     private final EnumSetting<Rotation> rotations = mode("Rotations", "How the aim is applied.", Rotation.Silent);
     private final EnumSetting<Sort> sort = mode("Priority", "Target ordering.", Sort.Distance);
@@ -132,6 +134,7 @@ public class KillAura extends Module {
     private final BoolSetting cooldownGate = bool("Cooldown gate", "1.8 mode: never swing below the server floor.", true);
     private final BoolSetting sprintReset = bool("Sprint reset", "Send the stop-sprint packet a server expects.", true);
     private final BoolSetting angleCheck = bool("Look check", "Only hit when the sent rotation touches the box.", true);
+    private final BoolSetting releaseUse = bool("Release use", "Stop using an item before the swing.", true);
     private final BoolSetting sticky = bool("Sticky", "Keep the current target until a better one is clearly closer.", true);
 
     private final SmoothAim aim = new SmoothAim();
@@ -142,6 +145,8 @@ public class KillAura extends Module {
     private LivingEntity lastTarget;
     private long lastSwitch;
     private boolean resprint;
+    /** Aim point on the current target, held in world space and clamped each tick. */
+    private Vec3d spot;
 
     private final com.leto.ware.util.Timer reaction = new com.leto.ware.util.Timer();
     private long reactionDelay;
@@ -152,6 +157,7 @@ public class KillAura extends Module {
         super("KillAura", "Automatic melee attacks with rotation control.", Category.COMBAT);
         wallsRange.visibleIf(() -> !throughWalls.value());
         crits.visibleIf(() -> pvp.is(Pvp.Modern));
+        chargeFloor.visibleIf(() -> pvp.is(Pvp.Modern));
         cooldownGate.visibleIf(() -> pvp.is(Pvp.Classic));
     }
 
@@ -166,6 +172,7 @@ public class KillAura extends Module {
     @Override
     public void onDisable() {
         target = null;
+        spot = null;
         aim.release();
         clicker.reset();
         if (mc.options.useKey.isPressed()) {
@@ -223,6 +230,7 @@ public class KillAura extends Module {
 
         if (candidates.isEmpty()) {
             target = null;
+            spot = null;
             aim.release();
             if (autoBlock.value() && mc.options.useKey.isPressed()) {
                 mc.options.useKey.setPressed(false);
@@ -244,7 +252,14 @@ public class KillAura extends Module {
                 aim.seed(player().getYaw(), player().getPitch());
             }
             float[] want = anglesTo(target);
-            sent = aim.step(want[0], want[1], aimSpeed.value(), smoothing.value(),
+            // A turn larger than the profile ceiling is a rotation flag on its
+            // own: the aim speed setting cannot be allowed to outrun it.
+            double turn = aimSpeed.value();
+            float rotationCap = server.rotationCap();
+            if (rotationCap > 0f) {
+                turn = Math.min(turn, rotationCap);
+            }
+            sent = aim.step(want[0], want[1], turn, smoothing.value(),
                     true, gcd, gcdFix.value());
 
             if (rotations.is(Rotation.Silent)) {
@@ -283,7 +298,7 @@ public class KillAura extends Module {
 
         if (modern) {
             // 1.9: the sword charge is the damage, so every swing waits for it.
-            if (charge < 0.93f) {
+            if (charge < chargeFloor.value()) {
                 return;
             }
         } else if (cooldownGate.value() && !clicker.cooldownAllows(charge, server)) {
@@ -297,6 +312,14 @@ public class KillAura extends Module {
         }
         if (angleCheck.value() && !aimHits(target, sent)) {
             return;
+        }
+
+        // Attacking while the use key is held leaves the server's interaction
+        // state on "using item" while the arm is swinging - Grim's interaction
+        // order check reads that as an impossible sequence. Releasing first is
+        // also what the vanilla client does on a manual click.
+        if (releaseUse.value() && player().isUsingItem() && mc.interactionManager != null) {
+            mc.interactionManager.stopUsingItem(player());
         }
 
         boolean wantCrit = modern && crits.value();
@@ -342,6 +365,8 @@ public class KillAura extends Module {
                 reactionDelay = low + (long) (Math.random() * (high - low));
                 reaction.reset();
                 aim.release();
+                // A new body needs a new point: the old one belongs to the old box.
+                spot = null;
             }
             lastSwitch = now;
             lastTarget = target;
@@ -351,12 +376,17 @@ public class KillAura extends Module {
 
     /** The single point on the body the aura holds, in world space. */
     private Vec3d bodyPoint(LivingEntity entity) {
-        Box box = entity.getBoundingBox();
-        Point chosen = point.get();
-        double y = box.minY + (box.maxY - box.minY) * chosen.height;
-        double x = box.minX + (box.maxX - box.minX) * chosen.horizontal;
-        double z = box.minZ + (box.maxZ - box.minZ) * chosen.horizontal;
-        return new Vec3d(x, y, z);
+        Box box = Reach.serverBox(entity);
+        if (spot == null) {
+            // Entry face of the box plus spread, picked once per target. Aiming
+            // at the geometric centre every tick is the oldest aura signature
+            // there is, and it also wastes hits on a moving player.
+            Vec3d entry = Reach.aimPoint(player().getEyePos(), box, spread.value(), true);
+            Point chosen = point.get();
+            double y = box.minY + (box.maxY - box.minY) * chosen.height;
+            spot = new Vec3d(entry.x, y, entry.z);
+        }
+        return Reach.clampInto(spot, box);
     }
 
     private float[] anglesTo(LivingEntity entity) {
@@ -368,7 +398,7 @@ public class KillAura extends Module {
         if (rotations.is(Rotation.None)) {
             sent = new float[]{player().getYaw(), player().getPitch()};
         }
-        return Reach.angleHits(player().getEyePos(), sent[0], sent[1], entity.getBoundingBox());
+        return Reach.angleHits(player().getEyePos(), sent[0], sent[1], Reach.serverBox(entity));
     }
 
     private void hit(LivingEntity entity, ServerProfile server, boolean wantCrit) {

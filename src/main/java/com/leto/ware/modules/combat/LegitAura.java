@@ -52,6 +52,7 @@ public class LegitAura extends Module {
     private final NumberSetting fov = number("FOV", "Cone in degrees.", 120, 10, 360, 1);
     private final NumberSetting speed = number("Speed", "Maximum turn, degrees per tick.", 11.0, 1.0, 40.0, 0.5, " deg");
     private final NumberSetting smoothing = number("Smoothing", "Higher ramps the turn in and out longer.", 5.0, 0.0, 10.0, 0.1);
+    private final NumberSetting spread = number("Spread", "Aim point spread inside the hitbox.", 0.3, 0.0, 1.0, 0.05);
 
     private final NumberSetting reactionMin = number("Reaction min", "Delay before the aim starts, ms.", 90, 0, 400, 5, "ms");
     private final NumberSetting reactionMax = number("Reaction max", "Upper reaction delay, ms.", 180, 0, 400, 5, "ms");
@@ -72,6 +73,7 @@ public class LegitAura extends Module {
 
     private LivingEntity target;
     private LivingEntity lastTarget;
+    private Vec3d spot;
 
     public LegitAura() {
         super("LegitAura", "Smooth aim assist held on one point of the body.", Category.COMBAT);
@@ -111,6 +113,7 @@ public class LegitAura extends Module {
             reaction.reset();
             aim.release();
             target = best;
+            spot = null;
             if (best == null) {
                 return;
             }
@@ -130,9 +133,16 @@ public class LegitAura extends Module {
             aim.seed(mc.player.getYaw(), mc.player.getPitch());
         }
 
-        Vec3d spot = bodyPoint(target);
-        float[] want = Rotations.toVec(mc.player.getEyePos(), spot);
-        float[] next = aim.step(want[0], want[1], speed.value(), smoothing.value(),
+        Vec3d aimAt = bodyPoint(target);
+        float[] want = Rotations.toVec(mc.player.getEyePos(), aimAt);
+        // A turn above the profile ceiling is a rotation flag before the aim
+        // quality even matters, so the setting cannot outrun the profile.
+        double turn = speed.value();
+        float rotationCap = server().rotationCap();
+        if (rotationCap > 0f) {
+            turn = Math.min(turn, rotationCap);
+        }
+        float[] next = aim.step(want[0], want[1], turn, smoothing.value(),
                 vertical.value(), gcdFix, gcd.value());
 
         if (Math.abs(Rotations.delta(mc.player.getYaw(), next[0])) < 0.001f
@@ -177,17 +187,20 @@ public class LegitAura extends Module {
     }
 
     /**
-     * The one point the crosshair is held on: fixed height on the body, centre
-     * line, recomputed from the live box so it follows the player without ever
-     * wandering inside the hitbox.
+     * The one point the crosshair is held on: entry face plus spread on
+     * acquisition, then clamped into the live box. Fixed height on the body,
+     * not the centre line - a crosshair parked on dead centre is the first
+     * thing every aim check looks for.
      */
     private Vec3d bodyPoint(LivingEntity entity) {
-        Box box = entity.getBoundingBox();
-        Point chosen = point.get();
-        double y = box.minY + (box.maxY - box.minY) * chosen.height;
-        double x = box.minX + (box.maxX - box.minX) * chosen.horizontal;
-        double z = box.minZ + (box.maxZ - box.minZ) * chosen.horizontal;
-        return new Vec3d(x, y, z);
+        Box box = Reach.serverBox(entity);
+        if (spot == null) {
+            Vec3d entry = Reach.aimPoint(mc.player.getEyePos(), box, spread.value(), vertical.value());
+            Point chosen = point.get();
+            double y = box.minY + (box.maxY - box.minY) * chosen.height;
+            spot = new Vec3d(entry.x, y, entry.z);
+        }
+        return Reach.clampInto(spot, box);
     }
 
     public LivingEntity target() {

@@ -15,11 +15,12 @@ public class HitBox extends Module {
     private final BoolSetting onlyPlayers = bool("Players only", "Expand player hitboxes only.", true);
     // Off by default: the profile caps sat at 1.05 for Grim, which silently
     // clamped every scale back to the vanilla box and made the module a no-op.
-    private final BoolSetting bypass = bool("Bypass", "Clamp the expansion to the detected anti-cheat.", false);
+    private final BoolSetting clamp = bool("Clamp", "Keep the expansion inside the anticheat ceiling.", false);
 
     public HitBox() {
         super("HitBox", "Expands entity hitboxes for easier hits.", Category.COMBAT);
         instance = this;
+        withBypass();
     }
 
     /** The expansion that survives the server's reach comparison. */
@@ -28,7 +29,7 @@ public class HitBox extends Module {
             return 1f;
         }
         float wanted = instance.scale.floatValue();
-        if (!instance.bypass.value()) {
+        if (!instance.clamp.value()) {
             return wanted;
         }
         double cap = com.leto.ware.module.Module.profileOf(HitBox.class).hitboxCap();

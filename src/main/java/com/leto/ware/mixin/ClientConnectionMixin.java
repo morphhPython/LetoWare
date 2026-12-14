@@ -52,6 +52,12 @@ public class ClientConnectionMixin {
         if (LetoWare.get() == null || packet == null) {
             return;
         }
+        // Velocity drops the entity-motion packet before the client applies it.
+        // Handled here and not in the module hook because a module cannot cancel.
+        if (com.leto.ware.modules.combat.Velocity.cancelIncoming(packet)) {
+            ci.cancel();
+            return;
+        }
         AntiCrash antiCrash = AntiCrash.get();
         if (antiCrash != null && antiCrash.shouldDrop(packet.getClass().getSimpleName(), 0)) {
             ci.cancel();

@@ -42,7 +42,7 @@ public class TargetHUD extends HudElement {
         float health = MathHelper.clamp(target.getHealth(), 0f, target.getMaxHealth());
         float ratio = target.getMaxHealth() <= 0 ? 0 : health / target.getMaxHealth();
 
-        Render2D.rounded(ctx, 0, 0, 152, 44, 7, palette.alpha(palette.card(), 225));
+        Render2D.glass(ctx, 0, 0, 152, 44, 7, 0f);
         Render2D.rounded(ctx, 0, 0, 2.5f, 44, 2, palette.accent());
 
         if (target instanceof AbstractClientPlayerEntity player) {

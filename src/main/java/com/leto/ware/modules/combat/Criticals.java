@@ -23,7 +23,7 @@ import net.minecraft.util.math.Vec3d;
  */
 public class Criticals extends Module {
 
-    private enum Mode {Packet, Jump}
+    private enum Mode {Packet, Grim, Jump}
 
     private static Criticals instance;
 
@@ -96,6 +96,20 @@ public class Criticals extends Module {
         // Packet crit: up, back down, then the real ground state. The server
         // needs to see a fall between two positions to award the crit.
         Vec3d base = mc.player.getEntityPos();
+        if (mode.is(Mode.Grim)) {
+            // Grim 2.3.59: while airborne, a single 1e-6 drop still reads as
+            // falling to vanilla but is far below the simulation threshold, so
+            // the movement prediction accepts it. Sending the hop while standing
+            // is what flags, so the ground case keeps the vanilla path.
+            if (mc.player.isOnGround()) {
+                Packets.sendPosition(base.add(0, packetHop.value(), 0), false);
+                Packets.sendPosition(base, false);
+                return;
+            }
+            Packets.sendPositionRotation(base.add(0, -0.000001, 0),
+                    mc.player.getYaw(), mc.player.getPitch(), false);
+            return;
+        }
         Packets.sendPosition(base.add(0, packetHop.value(), 0), false);
         Packets.sendPosition(base, false);
         if (setOnGround.value()) {
@@ -105,6 +119,10 @@ public class Criticals extends Module {
 
     @Override
     public String suffix() {
-        return mode.is(Mode.Packet) ? "packet" : "jump";
+        return switch (mode.get()) {
+            case Packet -> "packet";
+            case Grim -> "grim";
+            case Jump -> "jump";
+        };
     }
 }

@@ -38,6 +38,8 @@ public final class ModuleManager {
         register(new AutoCrystal());
         register(new AutoAnchor());
         register(new AutoMace());
+        register(new AutoSpear());
+        register(new ElytraTarget());
         register(new AutoTotem());
         register(new AutoArmor());
         register(new AutoPot());
@@ -94,8 +96,20 @@ public final class ModuleManager {
         register(new AspectRatio());
         // skins
         register(new SwordSkin());
+        register(new SpearSkin());
+        register(new AxeSkin());
+        register(new ShieldSkin());
         register(new BowSkin());
         register(new TotemSkin());
+        register(new com.leto.ware.modules.render.BlockSkin());
+        register(new com.leto.ware.modules.render.PlayerModel());
+        register(new HitFX());
+        register(new JumpFX());
+        register(new Wings());
+        register(new Pets());
+        register(new Emotes());
+        register(new Capes());
+        register(new CustomSky());
         // player
         register(new AutoTool());
         register(new FastPlace());

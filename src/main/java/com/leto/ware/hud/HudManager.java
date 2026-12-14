@@ -72,14 +72,23 @@ public final class HudManager {
             float width = Render2D.textWidth(notice.text) + 44;
             float x = screenW - width - 8 + (1 - slide) * (width + 10);
             float y = baseY - i * 26;
+            int tint = notice.on ? palette.accent() : palette.danger();
 
-            Render2D.rounded(ctx, x, y, width, 20, 6, palette.alpha(palette.card(), (int) (235 * alpha)));
-            Render2D.rounded(ctx, x, y, 2.5f, 20, 2,
-                    palette.alpha(notice.on ? palette.accent() : palette.danger(), (int) (255 * alpha)));
+            // Glass sheet, then a fade veil so the tail of the animation still
+            // reads as one surface instead of the sheet popping out.
+            Render2D.glow(ctx, x, y, width, 20, 6, tint, 0.35f * alpha);
+            Render2D.glass(ctx, x, y, width, 20, 6, 0.25f + 0.35f * alpha);
+            if (alpha < 0.999f) {
+                Render2D.rounded(ctx, x, y, width, 20, 6,
+                        palette.alpha(palette.background(), (int) ((1f - alpha) * 220)));
+            }
+            Render2D.rounded(ctx, x + 1, y + 3, 2.5f, 14, 2,
+                    palette.alpha(tint, (int) (255 * alpha)));
+            Render2D.glow(ctx, x + 1, y + 3, 2.5f, 14, 2, tint, 0.5f * alpha);
             Render2D.text(ctx, notice.text, x + 12, y + 6,
                     palette.alpha(notice.on ? palette.text() : palette.textDim(), (int) (255 * alpha)));
             Render2D.text(ctx, notice.on ? "+" : "-", x + width - 14, y + 6,
-                    palette.alpha(notice.on ? palette.accent() : palette.danger(), (int) (255 * alpha)));
+                    palette.alpha(tint, (int) (255 * alpha)));
         }
     }
 

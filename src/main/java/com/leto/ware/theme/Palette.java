@@ -47,6 +47,31 @@ public record Palette(String name,
         return (color & 0xFFFFFF) | (Math.max(0, Math.min(255, a)) << 24);
     }
 
+    /** Body of a glass sheet: near-black with the accent folded in. */
+    public int glassTint() {
+        return blend(0x05070A, accent, 0.10f) | 0xC8000000;
+    }
+
+    /** Deepest layer, behind everything - the backdrop wash. */
+    public int glassDeep() {
+        return blend(0x020304, accent, 0.05f) | 0xE6000000;
+    }
+
+    /** Inner light that reads as a curved surface. */
+    public int glassSheen() {
+        return alpha(0xFFFFFF, 30);
+    }
+
+    /** Bevel. Bright on top, dark underneath. */
+    public int glassRim() {
+        return alpha(0xFFFFFF, 20);
+    }
+
+    /** Accent at a chosen strength, for glows. */
+    public int accentGlow(float strength) {
+        return alpha(accent, (int) (255 * Math.max(0f, Math.min(1f, strength))));
+    }
+
     public static int blend(int a, int b, float t) {
         int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
         int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;

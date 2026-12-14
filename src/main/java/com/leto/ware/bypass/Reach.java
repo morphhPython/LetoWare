@@ -42,8 +42,38 @@ public final class Reach {
         return distance(mc.player.getEyePos(), entity.getBoundingBox());
     }
 
+    /**
+     * The hitbox the server has, not the one the client is drawing.
+     *
+     * <p>HitBox expands X and Z on the client only. Every reach or look check
+     * that used the expanded box was measuring against a shape the server does
+     * not have, so an aura could fire a hit that was out of range or off-target
+     * on the other side. Undoing the expansion here keeps the two numbers equal.
+     */
+    public static Box serverBox(LivingEntity entity) {
+        Box box = entity.getBoundingBox();
+        float factor = com.leto.ware.modules.combat.HitBox.scaleFor(entity);
+        if (factor <= 1.0001f) {
+            return box;
+        }
+        Vec3d center = box.getCenter();
+        double halfX = (box.maxX - box.minX) * 0.5 / factor;
+        double halfZ = (box.maxZ - box.minZ) * 0.5 / factor;
+        return new Box(center.x - halfX, box.minY, center.z - halfZ,
+                center.x + halfX, box.maxY, center.z + halfZ);
+    }
+
+    /** Eye-to-hitbox distance the way the server computes it. */
+    public static double serverDistanceTo(LivingEntity entity) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null) {
+            return Double.MAX_VALUE;
+        }
+        return distance(mc.player.getEyePos(), serverBox(entity));
+    }
+
     public static boolean inReach(LivingEntity entity, double max) {
-        return distanceTo(entity) <= max;
+        return serverDistanceTo(entity) <= max;
     }
 
     /**
@@ -68,9 +98,21 @@ public final class Reach {
         return new Vec3d(x, y, z);
     }
 
+    /**
+     * Keeps a held aim point inside the live box without moving it to the
+     * centre. A point chosen on acquisition stays on the same spot of the body
+     * as the target strafes and crouches; only the component that would leave
+     * the box gets pulled back.
+     */
+    public static Vec3d clampInto(Vec3d point, Box box) {
+        double x = clamp(point.x, box.minX + 1.0E-4, box.maxX - 1.0E-4);
+        double y = clamp(point.y, box.minY + 1.0E-4, box.maxY - 1.0E-4);
+        double z = clamp(point.z, box.minZ + 1.0E-4, box.maxZ - 1.0E-4);
+        return new Vec3d(x, y, z);
+    }
+
     /** Where the eye ray first touches the box, if it touches it at all. */
-    public static Optional<Vec3d> entryPoint(Vec3d eye, Box box) {
-        Vec3d center = box.getCenter();
+    public static Optional<Vec3d> entryPoint(Vec3d eye, Box box) {        Vec3d center = box.getCenter();
         Vec3d dir = center.subtract(eye);
         double length = dir.length();
         if (length < 1.0E-4) {

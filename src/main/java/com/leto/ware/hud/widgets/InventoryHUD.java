@@ -31,7 +31,7 @@ public class InventoryHUD extends HudElement {
         if (mc.player == null) {
             return;
         }
-        Render2D.rounded(ctx, 0, 0, 162, 62, 6, palette.alpha(palette.card(), 205));
+        Render2D.glass(ctx, 0, 0, 162, 62, 6, 0f);
 
         // armour column
         float ax = 6;

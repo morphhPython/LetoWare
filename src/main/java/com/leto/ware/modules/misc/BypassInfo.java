@@ -11,10 +11,12 @@ import com.leto.ware.setting.NumberSetting;
 /**
  * Global anti-cheat selection and the read-out for what was detected.
  *
- * Every gameplay module also carries its own Bypass dropdown, so this one is the
- * fallback for anything left on Auto plus a visible label - the old client gave no
- * way to see which profile the limits came from, so it always looked like it was
- * running vanilla on a Grim server.
+ * <p>This dropdown is the one global override; the per-module Profile rows pick
+ * their own limits on top of it. Both are read live from the settings, so a
+ * choice applies whether or not the module that owns it is switched on.
+ *
+ * <p>The announce toggle is the only part of this module that needs to be
+ * enabled: it is a chat message, not a setting.
  */
 public class BypassInfo extends Module {
 
@@ -35,9 +37,14 @@ public class BypassInfo extends Module {
         lastAnnounced = "";
     }
 
+    /** Read by {@link Bypass} directly; the module does not have to be enabled. */
+    public ServerProfile manualProfile() {
+        ServerProfile chosen = profile.get();
+        return chosen == null ? ServerProfile.AUTO : chosen;
+    }
+
     @Override
     public void onTick() {
-        Bypass.setManual(profile.get());
         if (!inGame()) {
             return;
         }

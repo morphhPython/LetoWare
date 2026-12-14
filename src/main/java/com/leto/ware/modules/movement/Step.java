@@ -18,12 +18,13 @@ public class Step extends Module {
     private final NumberSetting height = number("Height", "Step height in blocks.", 1.0, 0.6, 2.5, 0.1);
     private final BoolSetting onlyOnGround = bool("On ground", "Apply while grounded only.", true);
     private final BoolSetting revertOnDisable = bool("Revert", "Restore vanilla step height.", true);
-    private final BoolSetting bypass = bool("Bypass", "Clamp the step to the detected anti-cheat.", true);
+    private final BoolSetting clamp = bool("Clamp", "Keep the step inside the anticheat ceiling.", true);
 
     private double original = 0.6;
 
     public Step() {
         super("Step", "Walk up full blocks.", Category.MOVEMENT);
+        withBypass();
     }
 
     private EntityAttributeInstance instance() {
@@ -55,7 +56,7 @@ public class Step extends Module {
         // Grim and Intave both walk the player's own step prediction: a base
         // value above their ceiling turns every block climb into a correction.
         double value = height.value();
-        if (bypass.value()) {
+        if (clamp.value()) {
             value = Math.min(value, com.leto.ware.module.Module.profileOf(Step.class).stepCap());
         }
         attribute.setBaseValue(value);

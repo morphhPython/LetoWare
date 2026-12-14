@@ -29,6 +29,7 @@ public class LongJump extends Module {
 
     public LongJump() {
         super("LongJump", "Boosted jump distance.", Category.MOVEMENT);
+        withBypass();
     }
 
     @Override

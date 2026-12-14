@@ -45,7 +45,7 @@ public class KeybindList extends HudElement {
     public void draw(DrawContext ctx, float tickDelta) {
         Palette palette = LetoWare.get().themes().current();
         float width = width(ctx);
-        Render2D.rounded(ctx, 0, 0, width, height(ctx), 6, palette.alpha(palette.card(), 205));
+        Render2D.glass(ctx, 0, 0, width, height(ctx), 6, 0f);
         Render2D.text(ctx, "Keybinds", 8, 6, palette.textDim());
         Render2D.textRight(ctx, String.valueOf(bound().size()), width - 8, 6, palette.textMuted());
 

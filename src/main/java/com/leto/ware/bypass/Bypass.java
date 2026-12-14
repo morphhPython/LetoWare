@@ -20,18 +20,30 @@ public final class Bypass {
     private Bypass() {
     }
 
-    private static ServerProfile manual = ServerProfile.AUTO;
     private static ServerProfile resolved = ServerProfile.GRIM;
     private static String address = "";
     private static long lastPoll;
 
-    public static void setManual(ServerProfile profile) {
-        manual = profile == null ? ServerProfile.AUTO : profile;
-        resolved = resolve();
-    }
-
+    /**
+     * The global override, read straight from the module setting.
+     *
+     * <p>It used to be pushed in from the module's tick, which only runs while
+     * the module is enabled - so the dropdown did nothing unless the user
+     * happened to switch the module on. Reading it here makes the choice apply
+     * the moment it is picked.
+     */
     public static ServerProfile manual() {
-        return manual;
+        com.leto.ware.LetoWare leto = com.leto.ware.LetoWare.get();
+        if (leto == null) {
+            return ServerProfile.AUTO;
+        }
+        com.leto.ware.modules.misc.BypassInfo info =
+                leto.modules().get(com.leto.ware.modules.misc.BypassInfo.class);
+        if (info == null) {
+            return ServerProfile.AUTO;
+        }
+        ServerProfile chosen = info.manualProfile();
+        return chosen == null ? ServerProfile.AUTO : chosen;
     }
 
     /** The profile the modules must obey right now. */
@@ -59,6 +71,7 @@ public final class Bypass {
 
     /** Human readable name of what was detected, for the module suffix. */
     public static String detected() {
+        ServerProfile manual = manual();
         if (manual != ServerProfile.AUTO) {
             return manual.label();
         }
@@ -67,6 +80,7 @@ public final class Bypass {
     }
 
     private static ServerProfile resolve() {
+        ServerProfile manual = manual();
         if (manual != ServerProfile.AUTO) {
             return manual;
         }

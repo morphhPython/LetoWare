@@ -79,9 +79,17 @@ public final class LetoWare implements ClientModInitializer {
             if (client.player == null || client.world == null) {
                 return;
             }
-            modules.onRender3D(new net.minecraft.client.util.math.MatrixStack(),
-                    client.gameRenderer.getCamera(),
-                    client.getRenderTickCounter().getTickProgress(false));
+            net.minecraft.client.render.Camera camera = client.gameRenderer.getCamera();
+            // One camera resolve and one buffer flush per frame instead of one per
+            // primitive; every module draws inside this bracket.
+            com.leto.ware.render.Render3D.beginFrame(camera);
+            try {
+                modules.onRender3D(new net.minecraft.client.util.math.MatrixStack(),
+                        camera,
+                        client.getRenderTickCounter().getTickProgress(false));
+            } finally {
+                com.leto.ware.render.Render3D.endFrame();
+            }
         });
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> config.save(), "LetoWare-config-save"));

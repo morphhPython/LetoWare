@@ -41,7 +41,7 @@ public class InputMixin {
             return;
         }
 
-        if (!NoSlow.items() || !player.isUsingItem()) {
+        if (!NoSlow.expandInput() || !player.isUsingItem()) {
             return;
         }
         Vec2f current = cir.getReturnValue();

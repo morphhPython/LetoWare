@@ -22,5 +22,6 @@ final class Elements {
         manager.add(new ScoreboardHUD());
         manager.add(new RadioHUD());
         manager.add(new PopCounterHUD());
+        manager.add(new Keystrokes());
     }
 }

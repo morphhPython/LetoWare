@@ -43,8 +43,10 @@ public class Watermark extends HudElement {
         int fps = mc.getCurrentFps();
         String user = mc.getSession() == null ? "" : mc.getSession().getUsername();
 
-        Render2D.rounded(ctx, 0, 0, W, H, 6, palette.alpha(palette.card(), 210));
+        Render2D.glow(ctx, 0, 0, W, H, 6, palette.accent(), 0.22f);
+        Render2D.glass(ctx, 0, 0, W, H, 6, 0.15f);
         Render2D.rounded(ctx, PAD, PAD, 10, 10, 3, palette.accent());
+        Render2D.glow(ctx, PAD, PAD, 10, 10, 3, palette.accent(), 0.8f);
         Render2D.rounded(ctx, PAD + 3, PAD + 3, 4, 4, 1, palette.alpha(palette.background(), 255));
 
         float brandX = PAD + 15;

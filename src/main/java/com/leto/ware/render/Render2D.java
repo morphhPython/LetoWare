@@ -140,6 +140,160 @@ public final class Render2D {
         rounded(ctx, x + 1, y + 1, w - 2, h - 2, Math.max(1, (int) (h / 2) - 1), palette.accent());
     }
 
+    // ------------------------------------------------------------- liquid glass
+
+    /**
+     * Rounded 1px ring.
+     *
+     * <p>{@link #outline} fakes a ring by filling the inside with opaque black,
+     * which is useless over a translucent glass sheet - it punches a hole in the
+     * panel. This walks the same rows {@link #rounded} fills and only touches the
+     * two end pixels plus the top and bottom spans, so the fill underneath stays
+     * visible.
+     */
+    public static void roundedStroke(DrawContext ctx, float x, float y, float w, float h,
+                                     int radius, int color) {
+        if (w <= 0 || h <= 0 || (color >>> 24) == 0) {
+            return;
+        }
+        int r = Math.max(0, Math.min(radius, (int) Math.min(w / 2f, h / 2f)));
+        int x1 = Math.round(x);
+        int y1 = Math.round(y);
+        int x2 = Math.round(x + w);
+        int y2 = Math.round(y + h);
+        int width = x2 - x1;
+        int height = y2 - y1;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        int spans = r == 0 ? 1 : r;
+        for (int row = 0; row < height; row++) {
+            int inset;
+            if (row < r) {
+                inset = r - cornerInset(r, row);
+            } else if (row >= height - r) {
+                inset = r - cornerInset(r, height - 1 - row);
+            } else {
+                inset = 0;
+            }
+            int left = x1 + inset;
+            int right = x2 - inset;
+            if (row < spans) {
+                ctx.fill(left, y1 + row, right, y1 + row + 1, color);
+            } else if (row >= height - spans) {
+                ctx.fill(left, y1 + row, right, y1 + row + 1, color);
+            } else {
+                ctx.fill(left, y1 + row, left + 1, y1 + row + 1, color);
+                ctx.fill(right - 1, y1 + row, right, y1 + row + 1, color);
+            }
+        }
+    }
+
+    /**
+     * The whole liquid-glass stack for one sheet.
+     *
+     * <p>Order matters: shadow, tinted body, frost gradient, accent bleed, then
+     * the three rim passes. The eye reads the top sheen as a curved surface and
+     * the accent bleed along the bottom as light coming through the sheet, which
+     * is the trick that makes a flat fill look like glass instead of paint.
+     *
+     * @param elevation 0 = resting card, 1 = hovered / lifted
+     */
+    public static void glass(DrawContext ctx, float x, float y, float w, float h, int radius,
+                             float elevation) {
+        Palette palette = p();
+        float e = Math.max(0f, Math.min(1f, elevation));
+
+        // Cast shadow grows with lift.
+        int shadowStrength = (int) (58 + 66 * e);
+        shadow(ctx, x, y + 1, w, h, radius, shadowStrength);
+
+        // Body: dark tinted glass, slight accent in the mix.
+        int body = palette.alpha(palette.panel(), 214);
+        rounded(ctx, x, y, w, h, radius, body);
+
+        // Frost: light pooling at the top, thinning toward the middle.
+        int frostTop = palette.alpha(0xFFFFFF, (int) (26 + 10 * e));
+        int frostMid = palette.alpha(0xFFFFFF, 8);
+        gradientV(ctx, x + 2, y + 2, w - 4, Math.max(2, h * 0.46f), frostTop, frostMid);
+
+        // Accent bleed along the bottom edge: light refracted through the sheet.
+        float bleedH = Math.max(3, h * 0.30f);
+        gradientV(ctx, x + 2, y + h - bleedH - 2, w - 4, bleedH,
+                palette.alpha(palette.accent(), 0),
+                palette.alpha(palette.accent(), (int) (16 + 12 * e)));
+
+        // Rim: bright top-left, dim bottom - the bevel tell.
+        int rimOuter = palette.alpha(0xFFFFFF, (int) (16 + 16 * e));
+        int rimLow = palette.alpha(0x000000, 60);
+        roundedStroke(ctx, x, y, w, h, radius, rimOuter);
+        if (h > 6) {
+            gradientV(ctx, x + 1, y + h - 2, w - 2, 1, palette.alpha(0x000000, 0), rimLow);
+        }
+
+        // Specular: the short bright line near the top edge, inset so the
+        // corners stay dark and the surface reads as convex.
+        float inset = Math.min(w * 0.14f, 18f);
+        if (w > inset * 2 + 8 && h > 8) {
+            rounded(ctx, x + inset, y + 1, w - inset * 2, 1, 0,
+                    palette.alpha(0xFFFFFF, (int) (44 + 24 * e)));
+            rounded(ctx, x + inset * 1.8f, y + 2, w - inset * 3.6f, 1, 0,
+                    palette.alpha(0xFFFFFF, 16));
+        }
+
+        // Accent hairline at the very top for the sheets that are "active".
+        if (e > 0.02f) {
+            rounded(ctx, x + radius * 0.9f, y, w - radius * 1.8f, 1, 0,
+                    palette.alpha(palette.accent(), (int) (150 * e)));
+        }
+    }
+
+    public static void glass(DrawContext ctx, float x, float y, float w, float h, int radius) {
+        glass(ctx, x, y, w, h, radius, 0f);
+    }
+
+    /** Inset well: the sunken counterpart, used for sliders and search fields. */
+    public static void glassWell(DrawContext ctx, float x, float y, float w, float h, int radius) {
+        Palette palette = p();
+        rounded(ctx, x, y, w, h, radius, palette.alpha(0x000000, 74));
+        gradientV(ctx, x + 1, y + 1, w - 2, Math.max(1, h * 0.5f),
+                palette.alpha(0x000000, 52), palette.alpha(0x000000, 8));
+        roundedStroke(ctx, x, y, w, h, radius, palette.alpha(0x000000, 90));
+        if (h > 4) {
+            rounded(ctx, x + 2, y + h - 1, w - 4, 1, 0, palette.alpha(0xFFFFFF, 14));
+        }
+    }
+
+    /** Glow behind a focused or active element. */
+    public static void glow(DrawContext ctx, float x, float y, float w, float h, int radius,
+                            int color, float strength) {
+        int layers = 4;
+        for (int i = layers; i >= 1; i--) {
+            int alpha = (int) (strength * 255f * (0.10f * i / layers));
+            if (alpha <= 1) {
+                continue;
+            }
+            float spread = i * 1.6f;
+            rounded(ctx, x - spread, y - spread, w + spread * 2, h + spread * 2,
+                    radius + (int) spread, (color & 0xFFFFFF) | (alpha << 24));
+        }
+    }
+
+    /** Accent-filled button with a glass rim on top. */
+    public static void glassButton(DrawContext ctx, float x, float y, float w, float h, int radius,
+                                   boolean active, boolean hover) {
+        Palette palette = p();
+        if (active) {
+            glow(ctx, x, y, w, h, radius, palette.accent(), hover ? 0.55f : 0.34f);
+            rounded(ctx, x, y, w, h, radius, palette.alpha(palette.accent(), 235));
+            gradientV(ctx, x + 1, y + 1, w - 2, Math.max(1, h / 2f),
+                    palette.alpha(0xFFFFFF, 52), palette.alpha(0xFFFFFF, 0));
+            rounded(ctx, x + 3, y + 1, w - 6, 1, 0, palette.alpha(0xFFFFFF, 90));
+        } else {
+            glass(ctx, x, y, w, h, radius, hover ? 0.9f : 0f);
+        }
+    }
+
     // ------------------------------------------------------------------ text
 
     public static int textWidth(String text) {

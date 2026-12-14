@@ -10,7 +10,7 @@
     <img src="https://img.shields.io/badge/Minecraft-1.21.11-3C8527?style=for-the-badge&logo=minecraft&logoColor=white" alt="Minecraft 1.21.11">
     <img src="https://img.shields.io/badge/Fabric-0.20.1-DBB69B?style=for-the-badge" alt="Fabric Loader 0.20.1">
     <img src="https://img.shields.io/badge/Java-21-E76F00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21">
-    <img src="https://img.shields.io/badge/version-1.1.2-2FD97A?style=for-the-badge" alt="1.1.2">
+    <img src="https://img.shields.io/badge/version-2.0.0-2FD97A?style=for-the-badge" alt="2.0.0">
     <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-B0413E?style=for-the-badge" alt="All Rights Reserved">
   </p>
 
@@ -27,10 +27,13 @@
 | | |
 |---|---|
 | **Модули** | 111 в девяти категориях: Combat, Movement, Render, Skins, Player, World, Misc, Exploit, HUD |
-| **ClickGUI** | открывается на `Right Shift`, поиск, избранное, привязки из чата |
-| **HUD** | 13 виджетов, перетаскивание мышью, раскладка сохраняется |
-| **Темы** | 10 палитр с собственным акцентом |
-| **Скины** | мечи, лук и тотем — пресеты или своя картинка |
+| **ClickGUI** | жидкое стекло, открывается на `Right Shift`, поиск, избранное, привязки из чата |
+| **HUD** | 13 виджетов на стеклянных панелях, перетаскивание мышью, раскладка сохраняется |
+| **Темы** | 24 палитры с собственным акцентом |
+| **Скины** | мечи, луки, тотемы и блоки — пресеты или своя картинка |
+| **Модель игрока** | гало, орбиты, аура и корона над игроками |
+| **Обходы** | пакетные режимы под Grim 2.3.44 / 2.3.60 / 2.3.65 / 2.3.71 / 2.3.73 в Velocity, NoSlow, Criticals, Speed |
+| **Профили AC** | селектор только там, где он реально меняет цифры: aura, trigger, Velocity, Speed, Step, Strafe, FastLadder, LongJump, Spider, HitBox, Timer |
 | **Конфиги** | JSON с автосейвом, отдельный файл на каждый профиль |
 | **Запуск** | один `LetoWareLoader.exe`, jar вшит внутрь |
 
@@ -44,10 +47,22 @@
 
 Лоадер разложит клиент в `<.minecraft>\LetoWare\`, проверит Fabric Loader и Fabric API, положит jar в `mods` и запустит игру.
 
+## Linux
+
+Jar универсальный — Fabric грузит один и тот же файл на Windows и Linux. Отдельный `.exe` под Linux не нужен, вместо него скрипт на тех же официальных исходниках (Fabric installer + meta API + Modrinth):
+
+```bash
+chmod +x install-linux.sh
+./install-linux.sh                                        # ~/.minecraft
+./install-linux.sh --dir ~/.local/share/PrismLauncher/instances/larp/.minecraft
+```
+
+Скрипт проверяет JDK 21+, ставит Fabric Loader под 1.21.11, обновляет `letoware-*.jar` в `mods` и докачивает Fabric API, если его нет. Ничего не удаляет, кроме старого jar клиента. Конфиги и скины — в `.minecraft/config/letoware`.
+
 ## Установка вручную
 
 1. Установи **Fabric Loader 0.20.1+** для Minecraft **1.21.11**.
-2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-1.1.2.jar` в `.minecraft/mods`.
+2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-2.0.0.jar` в `.minecraft/mods`.
 3. Запусти профиль Fabric.
 
 ## Модули
@@ -148,7 +163,7 @@
 ```
 .minecraft/
 ├── mods/
-│   └── letoware-1.1.2.jar
+│   └── letoware-2.0.0.jar
 ├── config/letoware/
 │   ├── configs/<name>.json     модули, бинды, настройки, HUD
 │   ├── auth.txt                пароль AutoLogin
@@ -168,7 +183,7 @@
 ```powershell
 # только мод
 .\gradlew.bat build
-# jar: build\libs\letoware-1.1.2.jar
+# jar: build\libs\letoware-2.0.0.jar
 ```
 
 Полная сборка — мод, лоадер и свежий exe в корне:

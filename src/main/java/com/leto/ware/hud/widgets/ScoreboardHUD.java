@@ -60,7 +60,7 @@ public class ScoreboardHUD extends HudElement {
     public void draw(DrawContext ctx, float tickDelta) {
         Palette palette = LetoWare.get().themes().current();
         float width = width(ctx);
-        Render2D.rounded(ctx, 0, 0, width, height(ctx), 5, palette.alpha(palette.card(), 175));
+        Render2D.glass(ctx, 0, 0, width, height(ctx), 5, 0f);
         float y = 6;
         for (String line : lines()) {
             Render2D.text(ctx, line, 8, y, palette.textDim());
