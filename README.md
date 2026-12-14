@@ -39,25 +39,33 @@
 
 ## Скачать
 
-`LetoWareLoader.exe` лежит в корне репозитория и прикреплён к разделу **Releases**. Jar клиента уже внутри — рядом ничего не нужно.
+**Windows** — один файл `LetoWareLoader.exe`, jar клиента 2.0.0 уже внутри.
 
-1. Скачай `LetoWareLoader.exe`.
-2. Запусти и укажи папку `.minecraft`.
+1. Скачай `LetoWareLoader.exe` и запусти.
+2. Укажи папку `.minecraft` (или свою), ник и ОЗУ.
 3. Нажми **LOAD LETOWARE**.
 
-Лоадер разложит клиент в `<.minecraft>\LetoWare\`, проверит Fabric Loader и Fabric API, положит jar в `mods` и запустит игру.
+Лоадер сам скачивает приватный JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.0.jar` в `mods`. Если Minecraft на машине ещё нет — он появится после первого запуска. Дальше игра стартует сразу, без стороннего лаунчера.
 
-## Linux
-
-Jar универсальный — Fabric грузит один и тот же файл на Windows и Linux. Отдельный `.exe` под Linux не нужен, вместо него скрипт на тех же официальных исходниках (Fabric installer + meta API + Modrinth):
+**Linux** — один файл `LetoWare-2.0.0-Linux.tar.gz`.
 
 ```bash
-chmod +x install-linux.sh
-./install-linux.sh                                        # ~/.minecraft
-./install-linux.sh --dir ~/.local/share/PrismLauncher/instances/larp/.minecraft
+tar -xzf LetoWare-2.0.0-Linux.tar.gz
+cd LetoWare
+chmod +x install-linux.sh      # tar сохраняет права, но пусть будет
+./install-linux.sh
 ```
 
-Скрипт проверяет JDK 21+, ставит Fabric Loader под 1.21.11, обновляет `letoware-*.jar` в `mods` и докачивает Fabric API, если его нет. Ничего не удаляет, кроме старого jar клиента. Конфиги и скины — в `.minecraft/config/letoware`.
+По умолчанию скрипт скачивает портативный PrismLauncher в `~/LetoWare/prism`, создаёт изолированный инстанс **LetoWare** (Fabric 1.21.11 + мод + Fabric API) и открывает лаунчер. Minecraft и Java Prism докачивает сам при первом старте — если игра не установлена, она появится здесь же.
+
+Если Minecraft уже стоит и хочется поставить клиент в свой `.minecraft`:
+
+```bash
+./install-linux.sh --vanilla
+./install-linux.sh --vanilla --dir ~/.local/share/PrismLauncher/instances/larp/.minecraft
+```
+
+`--vanilla` использует официальный Fabric installer с `-downloadMinecraft`, так что пустая папка тоже превращается в рабочую установку. `--no-launch` — разложить и не открывать лаунчер.
 
 ## Установка вручную
 

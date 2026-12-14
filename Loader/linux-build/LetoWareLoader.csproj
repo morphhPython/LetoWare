@@ -1,0 +1,49 @@
+<!--
+  Cross-build of the Windows loader on Linux.
+
+  build-deploy.ps1 is the normal path: Windows csc.exe, .NET Framework 4.x.
+  This project produces the same exe from a Linux box with the .NET SDK, using
+  Roslyn plus the net48 reference assemblies from NuGet. Target stays net48 so
+  the result runs on the .NET Framework every Windows 10/11 already has.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>LetoWareLoader</AssemblyName>
+    <RootNamespace>LetoWare.Loader</RootNamespace>
+    <LangVersion>5</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\LoaderForm.cs" />
+    <Compile Include="..\Launcher.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\payload\letoware.jar" LogicalName="letoware.jar"
+                      Condition="Exists('..\payload\letoware.jar')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

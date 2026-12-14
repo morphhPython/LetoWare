@@ -33,3 +33,7 @@ Loader/payload/*.jar
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Loader cross-build output
+Loader/linux-build/bin/
+Loader/linux-build/obj/
