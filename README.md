@@ -39,33 +39,39 @@
 
 ## Скачать
 
+Обе версии работают **без лицензии** — вход по нику, офлайн-аккаунт, никакого входа в Microsoft. Майнкрафт скачивается сам, если игры на машине нет.
+
 **Windows** — один файл `LetoWareLoader.exe`, jar клиента 2.0.0 уже внутри.
 
 1. Скачай `LetoWareLoader.exe` и запусти.
-2. Укажи папку `.minecraft` (или свою), ник и ОЗУ.
+2. Впиши ник и ОЗУ (папку можно оставить как есть).
 3. Нажми **LOAD LETOWARE**.
 
-Лоадер сам скачивает приватный JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.0.jar` в `mods`. Если Minecraft на машине ещё нет — он появится после первого запуска. Дальше игра стартует сразу, без стороннего лаунчера.
+Лоадер сам скачивает JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.0.jar` в `mods`. Запуск идёт офлайн-сессией: ник из поля, `accessToken=0`, UUID считается из ника — как на пиратке. Дальше игра стартует сразу, без стороннего лаунчера.
 
 **Linux** — один файл `LetoWare-2.0.0-Linux.tar.gz`.
 
 ```bash
 tar -xzf LetoWare-2.0.0-Linux.tar.gz
 cd LetoWare
-chmod +x install-linux.sh      # tar сохраняет права, но пусть будет
-./install-linux.sh
+./install-linux.sh                 # ник Player
+./install-linux.sh --nick Steve    # свой ник
 ```
 
-По умолчанию скрипт скачивает портативный PrismLauncher в `~/LetoWare/prism`, создаёт изолированный инстанс **LetoWare** (Fabric 1.21.11 + мод + Fabric API) и открывает лаунчер. Minecraft и Java Prism докачивает сам при первом старте — если игра не установлена, она появится здесь же.
+Никакого стороннего лаунчера: `install-linux.sh` это свой загрузчик на python3. Он сам находит папку с игрой (`~/.minecraft`, Prism/MultiMC инстансы, `MC_DIR`), а если игры нет — создаёт `~/.minecraft`. Дальше качает и ставит:
 
-Если Minecraft уже стоит и хочется поставить клиент в свой `.minecraft`:
+- приватный **Java 21** (Temurin JRE) — если на машине нет подходящей, кладёт в `<папка>/.letoware/jre`, системную не трогает;
+- **Minecraft 1.21.11** напрямую с Mojang: клиентский jar, библиотеки, нативы, все ассеты;
+- **Fabric Loader 0.20.1** и **Fabric API**;
+- **`letoware-2.0.0.jar`** в `mods` (старые `letoware-*.jar` удаляются).
+
+И сразу запускает игру офлайн-сессией: ник из `--nick`, `accessToken=0`, UUID из ника — как на пиратке, без входа в Microsoft. Повторный запуск ничего не качает заново.
 
 ```bash
-./install-linux.sh --vanilla
-./install-linux.sh --vanilla --dir ~/.local/share/PrismLauncher/instances/larp/.minecraft
+./install-linux.sh --dir ~/mc       # своя папка с игрой
+./install-linux.sh --no-launch      # только установить
+./install-linux.sh --ram 4096       # максимум памяти, МиБ
 ```
-
-`--vanilla` использует официальный Fabric installer с `-downloadMinecraft`, так что пустая папка тоже превращается в рабочую установку. `--no-launch` — разложить и не открывать лаунчер.
 
 ## Установка вручную
 
