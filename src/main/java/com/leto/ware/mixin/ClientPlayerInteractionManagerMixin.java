@@ -1,6 +1,7 @@
 package com.leto.ware.mixin;
 
 import com.leto.ware.modules.combat.Criticals;
+import com.leto.ware.modules.misc.KillSay;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayerInteractionManager;
 import net.minecraft.entity.Entity;
@@ -27,6 +28,7 @@ public class ClientPlayerInteractionManagerMixin {
         if (player instanceof ClientPlayerEntity client && client == com.leto.ware.LetoWare.mc().player) {
             Criticals.beforeAttack(target);
             com.leto.ware.modules.render.KillEffects.onAttack(target);
+            KillSay.onAttack(target);
         }
     }
 }

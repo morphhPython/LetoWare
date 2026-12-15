@@ -60,6 +60,7 @@ public final class ModuleManager {
         register(new AutoCity());
         register(new AutoSword());
         register(new AutoLog());
+        register(new AutoCart());
         register(new AntiAim());
         // movement
         register(new Sprint());
@@ -83,6 +84,7 @@ public final class ModuleManager {
         register(new BoatFly());
         register(new EntitySpeed());
         register(new AutoWalk());
+        register(new Parkour());
         // render
         register(new ESP());
         register(new Tracers());
@@ -94,6 +96,7 @@ public final class ModuleManager {
         register(new ItemESP());
         register(new HoleESP());
         register(new Trajectories());
+        register(new Predictions());
         register(new ChinaHat());
         register(new Trail());
         register(new FreeCam());
@@ -128,10 +131,16 @@ public final class ModuleManager {
         register(new NoHurtCam());
         register(new AutoFish());
         register(new AutoEat());
+        register(new FastUse());
         register(new AutoLogin());
         register(new NoRotate());
         register(new AutoReconnect());
         register(new MiddleClick());
+        register(new AutoSign());
+        register(new AutoEnchant());
+        register(new KillSay());
+        register(new LogoutSpots());
+        register(new HighwayBuilder());
         // world
         register(new Ambience());
         register(new AutoTunnel());

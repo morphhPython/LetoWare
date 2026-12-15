@@ -46,8 +46,8 @@ FABRIC_API_PROJECT = (
 ADOPTIUM_JRE = (
     "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jre/hotspot/normal/eclipse"
 )
-UA = "LetoWare-Installer/2.0.1"
-CLIENT_JAR_NAME = "letoware-2.0.1.jar"
+UA = "LetoWare-Installer/2.0.2"
+CLIENT_JAR_NAME = "letoware-2.0.2.jar"
 
 HERE = Path(__file__).resolve().parent
 

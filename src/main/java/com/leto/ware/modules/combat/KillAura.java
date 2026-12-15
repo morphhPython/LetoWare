@@ -136,6 +136,8 @@ public class KillAura extends Module {
     private final BoolSetting angleCheck = bool("Look check", "Only hit when the sent rotation touches the box.", true);
     private final BoolSetting releaseUse = bool("Release use", "Stop using an item before the swing.", true);
     private final BoolSetting sticky = bool("Sticky", "Keep the current target until a better one is clearly closer.", true);
+    private final BoolSetting shieldBreaker = bool("Shield breaker",
+            "Switch to the best axe when the target is blocking with a shield, then restore the slot.", true);
 
     private final SmoothAim aim = new SmoothAim();
     private final GcdFix gcd = new GcdFix();
@@ -145,6 +147,8 @@ public class KillAura extends Module {
     private LivingEntity lastTarget;
     private long lastSwitch;
     private boolean resprint;
+    private int shieldSavedSlot = -1;
+    private int shieldAxeSlot = -1;
     /** Aim point on the current target, held in world space and clamped each tick. */
     private Vec3d spot;
 
@@ -175,9 +179,43 @@ public class KillAura extends Module {
         spot = null;
         aim.release();
         clicker.reset();
+        restoreShieldSlot();
         if (mc.options.useKey.isPressed()) {
             mc.options.useKey.setPressed(false);
         }
+    }
+
+    private void restoreShieldSlot() {
+        if (shieldAxeSlot >= 0 && shieldSavedSlot >= 0 && player() != null
+                && player().getInventory().getSelectedSlot() == shieldAxeSlot) {
+            Packets.selectSlot(shieldSavedSlot);
+        }
+        shieldSavedSlot = -1;
+        shieldAxeSlot = -1;
+    }
+
+    /** Highest-tier axe in the hotbar, or -1 when there is none. */
+    private int bestAxeSlot() {
+        if (player() == null) {
+            return -1;
+        }
+        net.minecraft.item.Item[] axes = {
+                net.minecraft.item.Items.NETHERITE_AXE, net.minecraft.item.Items.DIAMOND_AXE,
+                net.minecraft.item.Items.IRON_AXE, net.minecraft.item.Items.STONE_AXE,
+                net.minecraft.item.Items.GOLDEN_AXE, net.minecraft.item.Items.WOODEN_AXE
+        };
+        for (net.minecraft.item.Item axe : axes) {
+            for (int slot = 0; slot < 9; slot++) {
+                if (player().getInventory().getStack(slot).isOf(axe)) {
+                    return slot;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static boolean isShieldBlocking(LivingEntity entity) {
+        return entity.isBlocking() && entity.getActiveItem().isOf(net.minecraft.item.Items.SHIELD);
     }
 
     @Override
@@ -197,6 +235,7 @@ public class KillAura extends Module {
     @Override
     public void onTick() {
         if (!inGame() || mc.currentScreen != null) {
+            restoreShieldSlot();
             return;
         }
 
@@ -236,6 +275,7 @@ public class KillAura extends Module {
             target = null;
             spot = null;
             aim.release();
+            restoreShieldSlot();
             if (autoBlock.value() && mc.options.useKey.isPressed()) {
                 mc.options.useKey.setPressed(false);
             }
@@ -272,6 +312,33 @@ public class KillAura extends Module {
                 player().setYaw(sent[0]);
                 player().setPitch(sent[1]);
             }
+        }
+
+        // Shield breaker: the axe must be in hand before the swing, and the
+        // slot swap gets its own tick so no interaction packet shares a tick
+        // with the select packet. The normal charge/rotation gates below stay
+        // in force for the axe swing as well.
+        if (shieldBreaker.value()) {
+            int axeSlot = isShieldBlocking(target) ? bestAxeSlot() : -1;
+            if (axeSlot >= 0) {
+                if (player().getInventory().getSelectedSlot() != axeSlot) {
+                    if (shieldSavedSlot < 0) {
+                        shieldSavedSlot = player().getInventory().getSelectedSlot();
+                    }
+                    shieldAxeSlot = axeSlot;
+                    Packets.selectSlot(axeSlot);
+                    return;
+                }
+            } else {
+                boolean hadAxe = shieldAxeSlot >= 0;
+                restoreShieldSlot();
+                if (hadAxe) {
+                    return;
+                }
+            }
+        } else if (shieldAxeSlot >= 0) {
+            restoreShieldSlot();
+            return;
         }
 
         if (autoBlock.value()) {

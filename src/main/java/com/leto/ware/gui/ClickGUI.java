@@ -18,6 +18,7 @@ import com.leto.ware.setting.KeySetting;
 import com.leto.ware.setting.MultiSetting;
 import com.leto.ware.setting.NumberSetting;
 import com.leto.ware.setting.Setting;
+import com.leto.ware.setting.StringSetting;
 import com.leto.ware.theme.Palette;
 import com.leto.ware.util.SkinPack;
 import net.minecraft.client.gui.Click;
@@ -98,6 +99,7 @@ public class ClickGUI extends Screen {
 
     private String newConfig = "";
     private boolean configFieldFocused;
+    private StringSetting editingString;
 
     private boolean draggingRadio;
     private float radioVolumeX;
@@ -588,6 +590,9 @@ public class ClickGUI extends Screen {
         if (setting instanceof KeySetting) {
             return 26;
         }
+        if (setting instanceof StringSetting) {
+            return 42;
+        }
         return ROW_HEIGHT;
     }
 
@@ -689,6 +694,25 @@ public class ClickGUI extends Screen {
         } else if (setting instanceof ColorSetting color) {
             Render2D.rounded(ctx, right - 22, y + 8, 22, 10, 3, color.argb());
             Render2D.roundedStroke(ctx, right - 22, y + 8, 22, 10, 3, palette.alpha(0xFFFFFF, 50));
+        } else if (setting instanceof StringSetting text) {
+            float fieldX = x + 16;
+            float fieldW = w - 32;
+            float fieldY = y + 23;
+            boolean editing = editingString == text;
+            Render2D.rounded(ctx, fieldX, fieldY, fieldW, 15, 4,
+                    palette.alpha(0x000000, editing ? 110 : 70));
+            Render2D.roundedStroke(ctx, fieldX, fieldY, fieldW, 15, 4,
+                    editing ? palette.alpha(palette.accent(), 150)
+                            : palette.alpha(0xFFFFFF, hover ? 22 : 10));
+            String value = text.get();
+            boolean empty = value == null || value.isEmpty();
+            String shown = empty ? "click to edit" : trimText(value, (int) (fieldW - 12));
+            Render2D.text(ctx, shown, fieldX + 6, fieldY + 4,
+                    empty ? palette.textMuted() : editing ? palette.accent() : palette.textDim());
+            if (editing && (System.currentTimeMillis() / 500) % 2 == 0) {
+                Render2D.rect(ctx, fieldX + 6 + Render2D.textWidth(empty ? "" : shown),
+                        fieldY + 4, 1, 8, palette.accent());
+            }
         }
     }
 
@@ -1269,6 +1293,7 @@ public class ClickGUI extends Screen {
                 pageTargetScroll = 0;
                 expanded = null;
                 searchFocused = false;
+                editingString = null;
                 return true;
             }
             sy += 21;
@@ -1391,6 +1416,7 @@ public class ClickGUI extends Screen {
                 if (Render2D.hovered(mouseX, mouseY, card.x() + card.w() - 30, stripY - 1, 16, 16)) {
                     expanded = expanded == module ? null : module;
                     capturingBind = null;
+                    editingString = null;
                     return true;
                 }
                 if (Render2D.hovered(mouseX, mouseY, card.x() + card.w() - 50, stripY - 1, 16, 16)) {
@@ -1439,6 +1465,9 @@ public class ClickGUI extends Screen {
             } else if (setting instanceof KeySetting key) {
                 key.startListening();
                 capturing = key;
+            } else if (setting instanceof StringSetting text) {
+                editingString = editingString == text ? null : text;
+                searchFocused = false;
             }
             return true;
         }
@@ -1503,6 +1532,16 @@ public class ClickGUI extends Screen {
     }
 
     private boolean onChar(char chr, int modifiers) {
+        if (editingString != null) {
+            // String settings are short identifiers (enchantment ids, sign
+            // lines), so the gate is a length cap rather than a whitelist:
+            // separators and spaces are meaningful there.
+            if (chr >= ' ' && editingString.get().length() < 96) {
+                editingString.set(editingString.get() + chr);
+                LetoWare.get().config().markDirty();
+            }
+            return true;
+        }
         if (searchFocused) {
             search += chr;
             selected = "Search";
@@ -1520,6 +1559,22 @@ public class ClickGUI extends Screen {
     }
 
     private boolean onKey(int keyCode, int scanCode, int modifiers) {
+        if (editingString != null) {
+            String value = editingString.get();
+            if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+                if (!value.isEmpty()) {
+                    editingString.set(value.substring(0, value.length() - 1));
+                    LetoWare.get().config().markDirty();
+                }
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
+                    || keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                editingString = null;
+                return true;
+            }
+            return true;
+        }
         if (capturingBind != null) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE
                     || keyCode == GLFW.GLFW_KEY_DELETE) {

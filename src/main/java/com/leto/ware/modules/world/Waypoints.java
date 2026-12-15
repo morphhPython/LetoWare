@@ -26,6 +26,7 @@ public class Waypoints extends Module {
     private final NumberSetting size = number("Size", "Diamond radius.", 0.35, 0.1, 1.5, 0.05);
     private final BoolSetting activeOnly = bool("Active only", "Draw only the waypoint AutoWalk targets.", false);
     private final BoolSetting pulse = bool("Pulse", "Breathe the active marker.", true);
+    private final BoolSetting shared = bool("Shared", "Draw waypoints imported from chat.", true);
 
     public Waypoints() {
         super("Waypoints", "Saved world markers with beacon beams.", Category.WORLD);
@@ -50,6 +51,9 @@ public class Waypoints extends Module {
             }
             boolean isActive = active != null && point.pos().squaredDistanceTo(active) < 1.0E-6;
             if (activeOnly.value() && !isActive) {
+                continue;
+            }
+            if (point.shared() && !shared.value()) {
                 continue;
             }
             int tint = isActive ? com.leto.ware.LetoWare.get().themes().current().accent()

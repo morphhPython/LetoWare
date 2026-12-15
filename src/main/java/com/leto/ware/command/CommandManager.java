@@ -34,7 +34,9 @@ public final class CommandManager {
                 ".theme <name|list|next|export|code|import|save|load>",
                 "Switch, share or import a theme"));
         commands.add(new Command("sky", ".sky reload", "Reload the CustomSky PNG cube"));
-        commands.add(new Command("wp", ".wp <add|remove|list|goto|off|clear> [name]", "Manage waypoints"));
+        commands.add(new Command("wp",
+                ".wp <add|remove|list|goto|share|off|clear> [name]",
+                "Manage waypoints; share copies a chat token"));
         commands.add(new Command("seed",
                 ".seed <info|here [label]|export|solve|clear>",
                 "Seed observations and export"));
@@ -226,7 +228,7 @@ public final class CommandManager {
 
     private void waypoint(String[] parts) {
         if (parts.length < 2) {
-            info("usage: .wp <add|remove|list|goto|off|clear> [name]");
+            info("usage: .wp <add|remove|list|goto|share|off|clear> [name]");
             return;
         }
         String sub = parts[1].toLowerCase();
@@ -263,9 +265,9 @@ public final class CommandManager {
                     return;
                 }
                 for (var point : all) {
-                    info(String.format("%s  %.0f %.0f %.0f  %s", point.name(),
+                    info(String.format("%s  %.0f %.0f %.0f  %s%s", point.name(),
                             point.pos().x, point.pos().y, point.pos().z,
-                            point.dimension()));
+                            point.dimension(), point.shared() ? "  [shared]" : ""));
                 }
             }
             case "goto" -> {
@@ -286,6 +288,21 @@ public final class CommandManager {
                     info("target: " + parts[2] + " - enable AutoWalk to start");
                 }
             }
+            case "share", "send" -> {
+                if (parts.length < 3) {
+                    info("usage: .wp share <name>");
+                    return;
+                }
+                var point = com.leto.ware.util.WaypointManager.byName(parts[2]);
+                if (point == null) {
+                    info("no waypoint " + parts[2]);
+                    return;
+                }
+                String token = com.leto.ware.util.WaypointManager.encode(point);
+                MinecraftClient client = MinecraftClient.getInstance();
+                client.keyboard.setClipboard(token);
+                info("token copied for " + point.name() + " - paste it in chat");
+            }
             case "off" -> {
                 com.leto.ware.util.WaypointManager.setActive(null);
                 info("waypoint target cleared");
@@ -294,7 +311,7 @@ public final class CommandManager {
                 com.leto.ware.util.WaypointManager.clear();
                 info("waypoints cleared");
             }
-            default -> info("usage: .wp <add|remove|list|goto|off|clear> [name]");
+            default -> info("usage: .wp <add|remove|list|goto|share|off|clear> [name]");
         }
     }
 

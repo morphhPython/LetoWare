@@ -17,7 +17,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Named world positions, persisted next to the configs.
@@ -38,8 +40,18 @@ public final class WaypointManager {
     private WaypointManager() {
     }
 
-    public record Waypoint(String name, Vec3d pos, String dimension) {
+    /**
+     * One marker.
+     *
+     * {@code shared} is set on points imported from another player's chat
+     * token, so the list can tell your own markers from someone else's and a
+     * resend does not silently adopt them as yours.
+     */
+    public record Waypoint(String name, Vec3d pos, String dimension, boolean shared) {
     }
+
+    /** Chat markers carry exactly this prefix; the rest is a Base64 JSON blob. */
+    public static final String TOKEN_PREFIX = "[LW-WP]";
 
     public static void ensureLoaded() {
         if (loaded) {
@@ -73,7 +85,8 @@ public final class WaypointManager {
                             obj.get("z").getAsDouble());
                     String dimension = obj.has("dimension") ? obj.get("dimension").getAsString()
                             : "minecraft:overworld";
-                    POINTS.add(new Waypoint(obj.get("name").getAsString(), pos, dimension));
+                    boolean shared = obj.has("shared") && obj.get("shared").getAsBoolean();
+                    POINTS.add(new Waypoint(obj.get("name").getAsString(), pos, dimension, shared));
                 } catch (RuntimeException skipped) {
                     LetoWare.LOG.warn("waypoint entry skipped: {}", skipped.getMessage());
                 }
@@ -100,12 +113,95 @@ public final class WaypointManager {
 
     /** Adds or replaces a point with the same name. */
     public static Waypoint put(String name, Vec3d pos, String dimension) {
+        return put(name, pos, dimension, false);
+    }
+
+    public static Waypoint put(String name, Vec3d pos, String dimension, boolean shared) {
         ensureLoaded();
-        POINTS.removeIf(point -> point.name().equalsIgnoreCase(name));
-        Waypoint waypoint = new Waypoint(name, pos, dimension);
+        POINTS.removeIf(point -> point.name().equalsIgnoreCase(name)
+                && point.shared() == shared);
+        Waypoint waypoint = new Waypoint(name, pos, dimension, shared);
         POINTS.add(waypoint);
         save();
         return waypoint;
+    }
+
+    /** Import of a point another player sent. Same name, marked shared. */
+    public static Waypoint putShared(String name, Vec3d pos, String dimension) {
+        return put(name, pos, dimension, true);
+    }
+
+    /**
+     * Chat-round-trip encoding.
+     *
+     * <p>The JSON is compact and Base64URL encoded, so the token survives chat
+     * colour codes, parentheses and server filters without spaces. Name and
+     * dimension are included; the receiver only needs one line and never has to
+     * walk a handshake.
+     */
+    public static String encode(Waypoint waypoint) {
+        JsonObject obj = new JsonObject();
+        obj.addProperty("n", waypoint.name());
+        obj.addProperty("x", Math.round(waypoint.pos().x * 100.0) / 100.0);
+        obj.addProperty("y", Math.round(waypoint.pos().y * 100.0) / 100.0);
+        obj.addProperty("z", Math.round(waypoint.pos().z * 100.0) / 100.0);
+        obj.addProperty("d", waypoint.dimension());
+        String json = obj.toString();
+        return TOKEN_PREFIX + Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(json.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Decodes a token found anywhere in a chat line.
+     *
+     * <p>Bounds first: a 512-character cap on the blob keeps a hostile message
+     * from forcing a large decode, and every field is validated before it
+     * reaches the waypoint list. Y is clamped to the world build height so a
+     * forged token cannot create a marker no client can draw.
+     */
+    public static Optional<Waypoint> decode(String message) {
+        if (message == null) {
+            return Optional.empty();
+        }
+        int at = message.indexOf(TOKEN_PREFIX);
+        if (at < 0) {
+            return Optional.empty();
+        }
+        String blob = message.substring(at + TOKEN_PREFIX.length()).trim();
+        int space = blob.indexOf(' ');
+        if (space > 0) {
+            blob = blob.substring(0, space);
+        }
+        if (blob.isEmpty() || blob.length() > 512) {
+            return Optional.empty();
+        }
+        try {
+            byte[] raw = Base64.getUrlDecoder().decode(blob);
+            JsonElement parsed = JsonParser.parseString(new String(raw, StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject()) {
+                return Optional.empty();
+            }
+            JsonObject obj = parsed.getAsJsonObject();
+            if (!obj.has("n") || !obj.has("x") || !obj.has("y") || !obj.has("z")) {
+                return Optional.empty();
+            }
+            String name = obj.get("n").getAsString().trim();
+            if (name.isEmpty() || name.length() > 32) {
+                return Optional.empty();
+            }
+            double x = obj.get("x").getAsDouble();
+            double y = obj.get("y").getAsDouble();
+            double z = obj.get("z").getAsDouble();
+            if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                    || Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000) {
+                return Optional.empty();
+            }
+            y = Math.max(-256.0, Math.min(512.0, y));
+            String dimension = obj.has("d") ? obj.get("d").getAsString() : "minecraft:overworld";
+            return Optional.of(new Waypoint(name, new Vec3d(x, y, z), dimension, true));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
     }
 
     public static boolean remove(String name) {
@@ -156,6 +252,7 @@ public final class WaypointManager {
             obj.addProperty("y", point.pos().y);
             obj.addProperty("z", point.pos().z);
             obj.addProperty("dimension", point.dimension());
+            obj.addProperty("shared", point.shared());
             array.add(obj);
         }
         root.add("points", array);

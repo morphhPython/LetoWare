@@ -9,6 +9,7 @@ import com.leto.ware.setting.KeySetting;
 import com.leto.ware.setting.MultiSetting;
 import com.leto.ware.setting.NumberSetting;
 import com.leto.ware.setting.Setting;
+import com.leto.ware.setting.StringSetting;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.Camera;
@@ -200,6 +201,12 @@ public abstract class Module {
     @SafeVarargs
     protected final <E extends Enum<E>> MultiSetting<E> multi(String name, String description, E... defaults) {
         MultiSetting<E> s = new MultiSetting<>(name, description, defaults);
+        settings.add(s);
+        return s;
+    }
+
+    protected StringSetting string(String name, String description, String value) {
+        StringSetting s = new StringSetting(name, description, value);
         settings.add(s);
         return s;
     }

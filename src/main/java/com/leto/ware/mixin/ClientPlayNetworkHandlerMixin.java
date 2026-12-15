@@ -1,6 +1,7 @@
 package com.leto.ware.mixin;
 
 import com.leto.ware.LetoWare;
+import com.leto.ware.modules.misc.KillSay;
 import com.leto.ware.modules.render.KillEffects;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.entity.Entity;
@@ -41,6 +42,7 @@ public class ClientPlayNetworkHandlerMixin {
         Entity entity = packet.getEntity(world);
         if (entity != null) {
             KillEffects.onDeath(entity);
+            KillSay.onDeath(entity);
         }
     }
 }
