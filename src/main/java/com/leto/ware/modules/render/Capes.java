@@ -53,7 +53,10 @@ public class Capes extends Module {
     private final ColorSetting color = color("Colour", "Cloth colour.", 0xFF6E5BFF);
     private final NumberSetting width = number("Width", "Half width at the shoulders.", 0.28, 0.1, 0.6, 0.01);
     private final NumberSetting length = number("Length", "Cape length.", 0.95, 0.3, 1.8, 0.05);
-    private final NumberSetting sway = number("Sway", "Wave amplitude.", 0.06, 0.0, 0.3, 0.01);
+    private final NumberSetting sway = number("Sway", "Wave amplitude at rest.", 0.06, 0.0, 0.3, 0.01);
+    private final NumberSetting speedPull = number("Speed pull", "How hard movement drags the cloth back.", 1.0, 0.0, 3.0, 0.1);
+    private final NumberSetting flutter = number("Flutter", "Wave frequency gain from speed.", 1.0, 0.0, 3.0, 0.1);
+    private final BoolSetting elytraFlare = bool("Elytra flare", "Spread the cape while gliding.", true);
     private final BoolSetting self = bool("Self", "Draw your own cape.", true);
     private final BoolSetting others = bool("Others", "Draw on other players.", true);
     private final BoolSetting hideVanilla = bool("Hide vanilla", "Skip players that already wear a cape.", true);
@@ -95,22 +98,42 @@ public class Capes extends Module {
 
             Vec3d anchor = pos.add(0, 1.42, 0)
                     .add(-forwardX * 0.13, 0, -forwardZ * 0.13);
-            double speed = Math.sqrt(player.getVelocity().x * player.getVelocity().x
-                    + player.getVelocity().z * player.getVelocity().z);
-            // The cape trails behind by both the body direction and the motion:
-            // running forward lifts it, strafing pulls it sideways.
-            Vec3d lift = new Vec3d(-forwardX * (0.10 + speed * 0.35),
-                    0.06 + speed * 0.12,
-                    -forwardZ * (0.10 + speed * 0.35));
+            Vec3d velocity = player.getVelocity();
+            double speed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+            double totalSpeed = Math.sqrt(speed * speed + velocity.y * velocity.y);
+            boolean gliding = elytraFlare.value() && player.isGliding();
+            // Speed pull is nonlinear with a soft knee: at walking pace the cloth
+            // barely moves, at elytra speed it streams almost straight back. The
+            // curve keeps a sprint from looking like a jet and a dive from
+            // folding the cape through the body.
+            double pull = 0.10 + Math.tanh(totalSpeed * 0.55) * speedPull.value() * (gliding ? 1.6 : 0.8);
+            double liftUp = 0.05 + Math.tanh(totalSpeed * 0.40) * 0.16 * speedPull.value()
+                    + (gliding ? 0.10 : 0.0);
+            // Direction of motion in XZ, so strafing and knockback still drag
+            // the cloth the right way instead of only the facing direction.
+            double motionX = speed > 1.0E-3 ? velocity.x / speed : 0;
+            double motionZ = speed > 1.0E-3 ? velocity.z / speed : 0;
+            Vec3d lift = new Vec3d(
+                    -forwardX * pull + motionX * pull * 0.55,
+                    liftUp,
+                    -forwardZ * pull + motionZ * pull * 0.55);
+
+            double waveFreq = 2.0 + Math.min(6.0, totalSpeed * 2.2) * flutter.value();
+            double amplitude = sway.value() * (1.0 + Math.min(3.0, totalSpeed * 1.8) * flutter.value());
+            double flare = gliding ? 1.0 + 0.35 * Math.min(1.6, totalSpeed * 0.4) : 1.0;
 
             Vec3d[][] grid = new Vec3d[rows + 1][columns + 1];
             for (int row = 0; row <= rows; row++) {
                 float v = row / (float) rows;
-                double half = width.value() * (1.0 - v * 0.25);
+                double half = width.value() * (1.0 - v * 0.18) * flare;
                 for (int col = 0; col <= columns; col++) {
                     float u = col / (float) columns - 0.5f;
-                    double wave = Math.sin(seconds * 2.0 + v * 3.0 + u * 2.0) * sway.value() * v;
-                    double drop = length.value() * v;
+                    // Wave phase runs down the cloth (v) and across (u) while
+                    // time advances at the speed-driven frequency.
+                    double wave = Math.sin(seconds * waveFreq + v * 3.0 + u * 2.0)
+                            * amplitude * v
+                            + Math.sin(seconds * waveFreq * 1.7 + u * 4.0) * amplitude * 0.25 * v;
+                    double drop = length.value() * v * (gliding ? 0.92 : 1.0);
                     // Tattered capes lose their bottom edge in steps.
                     if (style.get() == Style.TATTERED && row == rows && col % 2 == 0) {
                         drop *= 0.72;

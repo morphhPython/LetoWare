@@ -1,5 +1,6 @@
 package com.leto.ware.mixin;
 
+import com.leto.ware.modules.render.NoRender;
 import com.leto.ware.modules.world.Ambience;
 import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributeInterpolator;
@@ -24,6 +25,17 @@ public class EnvironmentAttributeMixin {
     @Inject(method = "get", at = @At("RETURN"), cancellable = true)
     private <Value> void leto$ambience(EnvironmentAttribute<Value> attribute, float partialTick,
                                        CallbackInfoReturnable<Value> cir) {
+        if (NoRender.hide(n -> n.fog)
+                && (attribute == EnvironmentAttributes.FOG_END_DISTANCE_VISUAL
+                || attribute == EnvironmentAttributes.FOG_START_DISTANCE_VISUAL
+                || attribute == EnvironmentAttributes.SKY_FOG_END_DISTANCE_VISUAL)) {
+            // Start at the far plane and end past it: the fog blend factor stays
+            // at zero for every vertex inside the render distance, which is the
+            // only way to kill distance fog without owning the fog shader.
+            cir.setReturnValue((Value) (Object) Float.valueOf(attribute == EnvironmentAttributes.FOG_START_DISTANCE_VISUAL
+                    ? 0.0f : Float.MAX_VALUE));
+            return;
+        }
         if (Ambience.cloudColourSet() && attribute == EnvironmentAttributes.CLOUD_COLOR_VISUAL) {
             cir.setReturnValue((Value) (Object) Integer.valueOf(Ambience.cloudColour() & 0x00FFFFFF));
         } else if (Ambience.skyColourSet() && attribute == EnvironmentAttributes.SKY_COLOR_VISUAL) {

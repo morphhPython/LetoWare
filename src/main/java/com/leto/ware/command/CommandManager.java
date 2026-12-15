@@ -30,7 +30,14 @@ public final class CommandManager {
         commands.add(new Command("toggle", ".toggle <module>", "Enable or disable a module"));
         commands.add(new Command("bind", ".bind <module> <key>", "Bind a module to a key"));
         commands.add(new Command("config", ".config <name|list|save|load>", "Manage configs"));
-        commands.add(new Command("theme", ".theme <name|list|next>", "Switch theme"));
+        commands.add(new Command("theme",
+                ".theme <name|list|next|export|code|import|save|load>",
+                "Switch, share or import a theme"));
+        commands.add(new Command("sky", ".sky reload", "Reload the CustomSky PNG cube"));
+        commands.add(new Command("wp", ".wp <add|remove|list|goto|off|clear> [name]", "Manage waypoints"));
+        commands.add(new Command("seed",
+                ".seed <info|here [label]|export|solve|clear>",
+                "Seed observations and export"));
         commands.add(new Command("hud", ".hud", "Open the HUD editor"));
         commands.add(new Command("help", ".help", "List commands"));
         commands.add(new Command("panic", ".panic", "Disable every module"));
@@ -100,14 +107,17 @@ public final class CommandManager {
                     info("created config " + sub);
                 }
             }
-            case "theme" -> {
-                if (parts.length >= 2 && !parts[1].equalsIgnoreCase("next") && !parts[1].equalsIgnoreCase("list")) {
-                    LetoWare.get().themes().select(LetoWare.get().themes().byName(parts[1]));
+            case "theme" -> theme(parts);
+            case "sky" -> {
+                if (parts.length >= 2 && parts[1].equalsIgnoreCase("reload")) {
+                    com.leto.ware.modules.render.CustomSky.reloadImage();
+                    info("sky texture reloaded");
                 } else {
-                    LetoWare.get().themes().next();
+                    info("usage: .sky reload");
                 }
-                info("theme: " + LetoWare.get().themes().current().name());
             }
+            case "wp" -> waypoint(parts);
+            case "seed" -> seed(parts);
             case "hud" -> MinecraftClient.getInstance().setScreen(LetoWare.get().modules().hudEditor);
             case "panic" -> {
                 LetoWare.get().modules().all().forEach(m -> m.setEnabled(false));
@@ -138,6 +148,198 @@ public final class CommandManager {
             default -> info("unknown command: " + name);
         }
         return true;
+    }
+
+    // ------------------------------------------------------------- subcommands
+
+    private void theme(String[] parts) {
+        var themes = LetoWare.get().themes();
+        if (parts.length < 2) {
+            themes.next();
+            info("theme: " + themes.current().name());
+            return;
+        }
+        String sub = parts[1].toLowerCase();
+        switch (sub) {
+            case "next" -> {
+                themes.next();
+                info("theme: " + themes.current().name());
+            }
+            case "list" -> {
+                StringBuilder names = new StringBuilder();
+                for (var palette : themes.presets()) {
+                    if (names.length() > 0) {
+                        names.append(", ");
+                    }
+                    names.append(palette.name());
+                }
+                info("themes: " + names);
+            }
+            case "export" -> {
+                clipboard(themes.exportJson());
+                info("theme JSON copied: " + themes.current().name());
+            }
+            case "code" -> {
+                String code = themes.exportCode();
+                clipboard(code);
+                info("theme code copied (" + code.length() + " chars)");
+            }
+            case "import" -> {
+                if (parts.length < 3) {
+                    info("usage: .theme import <code>");
+                    return;
+                }
+                try {
+                    var palette = themes.importCode(parts[2]);
+                    info("theme imported: " + palette.name());
+                } catch (RuntimeException e) {
+                    info("import failed: " + e.getMessage());
+                }
+            }
+            case "save" -> {
+                String name = parts.length >= 3 ? String.join(" ", java.util.Arrays.copyOfRange(parts, 2, parts.length))
+                        : themes.current().name();
+                try {
+                    var palette = themes.saveCurrent(name);
+                    info("theme saved: " + palette.name());
+                } catch (RuntimeException e) {
+                    info("save failed: " + e.getMessage());
+                }
+            }
+            case "load" -> {
+                if (parts.length < 3) {
+                    info("usage: .theme load <name>");
+                    return;
+                }
+                if (themes.loadSaved(parts[2])) {
+                    info("theme loaded: " + themes.current().name());
+                } else {
+                    info("no saved theme: " + parts[2]);
+                }
+            }
+            default -> {
+                themes.select(themes.byName(parts[1]));
+                info("theme: " + themes.current().name());
+            }
+        }
+    }
+
+    private void waypoint(String[] parts) {
+        if (parts.length < 2) {
+            info("usage: .wp <add|remove|list|goto|off|clear> [name]");
+            return;
+        }
+        String sub = parts[1].toLowerCase();
+        switch (sub) {
+            case "add" -> {
+                if (parts.length < 3) {
+                    info("usage: .wp add <name>");
+                    return;
+                }
+                MinecraftClient client = MinecraftClient.getInstance();
+                if (client.player == null || client.world == null) {
+                    info("not in game");
+                    return;
+                }
+                String name = String.join(" ", java.util.Arrays.copyOfRange(parts, 2, parts.length));
+                String dimension = client.world.getRegistryKey().getValue().toString();
+                var point = com.leto.ware.util.WaypointManager.put(name,
+                        client.player.getEntityPos(), dimension);
+                info(String.format("waypoint %s at %.1f %.1f %.1f", point.name(),
+                        point.pos().x, point.pos().y, point.pos().z));
+            }
+            case "remove", "del" -> {
+                if (parts.length < 3) {
+                    info("usage: .wp remove <name>");
+                    return;
+                }
+                info(com.leto.ware.util.WaypointManager.remove(parts[2])
+                        ? "removed " + parts[2] : "no waypoint " + parts[2]);
+            }
+            case "list" -> {
+                var all = com.leto.ware.util.WaypointManager.all();
+                if (all.isEmpty()) {
+                    info("no waypoints");
+                    return;
+                }
+                for (var point : all) {
+                    info(String.format("%s  %.0f %.0f %.0f  %s", point.name(),
+                            point.pos().x, point.pos().y, point.pos().z,
+                            point.dimension()));
+                }
+            }
+            case "goto" -> {
+                if (parts.length < 3) {
+                    info("usage: .wp goto <name>");
+                    return;
+                }
+                if (com.leto.ware.util.WaypointManager.byName(parts[2]) == null) {
+                    info("no waypoint " + parts[2]);
+                    return;
+                }
+                com.leto.ware.util.WaypointManager.setActive(parts[2]);
+                MinecraftClient client = MinecraftClient.getInstance();
+                if (client.player != null && LetoWare.get().modules().isEnabled(
+                        com.leto.ware.modules.movement.AutoWalk.class)) {
+                    info("target: " + parts[2]);
+                } else {
+                    info("target: " + parts[2] + " - enable AutoWalk to start");
+                }
+            }
+            case "off" -> {
+                com.leto.ware.util.WaypointManager.setActive(null);
+                info("waypoint target cleared");
+            }
+            case "clear" -> {
+                com.leto.ware.util.WaypointManager.clear();
+                info("waypoints cleared");
+            }
+            default -> info("usage: .wp <add|remove|list|goto|off|clear> [name]");
+        }
+    }
+
+    private void seed(String[] parts) {
+        String sub = parts.length < 2 ? "info" : parts[1].toLowerCase();
+        switch (sub) {
+            case "info" -> {
+                var seed = com.leto.ware.modules.world.SeedCracker.integratedSeed();
+                if (seed.isPresent()) {
+                    info("seed: " + seed.getAsLong());
+                } else {
+                    info("seed: hidden on servers; observations: "
+                            + com.leto.ware.modules.world.SeedCracker.observations().size());
+                }
+            }
+            case "here" -> {
+                String label = parts.length >= 3
+                        ? String.join(" ", java.util.Arrays.copyOfRange(parts, 2, parts.length)) : "point";
+                var point = com.leto.ware.modules.world.SeedCracker.mark(label);
+                if (point == null) {
+                    info("not in game");
+                } else {
+                    info(String.format("recorded %s at %d %d %d", point.kind(),
+                            point.x(), point.y(), point.z()));
+                }
+            }
+            case "export" -> {
+                var file = com.leto.ware.modules.world.SeedCracker.export();
+                info(file == null ? "export failed" : "saved " + file.getFileName());
+            }
+            case "solve" -> {
+                long[] found = com.leto.ware.modules.world.SeedCracker.solveRegistered();
+                info(found.length == 0 ? "no solver matched (no multiplayer solver registered)"
+                        : "candidates: " + found.length + ", first " + found[0]);
+            }
+            case "clear" -> {
+                com.leto.ware.modules.world.SeedCracker.clearObservations();
+                info("seed observations cleared");
+            }
+            default -> info("usage: .seed <info|here [label]|export|solve|clear>");
+        }
+    }
+
+    private void clipboard(String text) {
+        MinecraftClient.getInstance().keyboard.setClipboard(text);
     }
 
     private int keyFromName(String token) {

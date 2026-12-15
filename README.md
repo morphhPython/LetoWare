@@ -4,13 +4,13 @@
   <h1>LetoWare</h1>
 
   <p>Клиент для Minecraft 1.21.11 на Fabric.<br>
-  111 модулей, HUD-редактор, скины предметов и один лоадер.</p>
+  137 модулей, HUD-редактор, скины предметов и один лоадер.</p>
 
   <p>
     <img src="https://img.shields.io/badge/Minecraft-1.21.11-3C8527?style=for-the-badge&logo=minecraft&logoColor=white" alt="Minecraft 1.21.11">
     <img src="https://img.shields.io/badge/Fabric-0.20.1-DBB69B?style=for-the-badge" alt="Fabric Loader 0.20.1">
     <img src="https://img.shields.io/badge/Java-21-E76F00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21">
-    <img src="https://img.shields.io/badge/version-2.0.0-2FD97A?style=for-the-badge" alt="2.0.0">
+    <img src="https://img.shields.io/badge/version-2.0.1-2FD97A?style=for-the-badge" alt="2.0.1">
     <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-B0413E?style=for-the-badge" alt="All Rights Reserved">
   </p>
 
@@ -22,37 +22,58 @@
 
 ---
 
+## Что нового в 2.0.1
+
+- **ShaderHUD** — bloom и градиентная подсветка всех стеклянных панелей и HUD. Чистые 2D-заливки, без фреймбуфера и пост-процесса: Sodium и любой рендер-пайплайн не ломаются, драйвер не трогается.
+- **Trail** — новые формы: `spiral`, `ribbon`, `spear` (плюс классический `bar`).
+- **KillEffects** — настраиваемый экранный эффект на килл: вспышка, кольцо, текст. Триггерится по пакету смерти сущности (status 3) и свежей своей атаке, а не опросом здоровья.
+- **Capes** — анимация скорости: с элитрами плащ хлопает сильнее, добавляет подтяжку и развевание по скорости.
+- **CustomSky** — новые пресеты: `aurora`, `voronoi`, `stars`, `nebula`, `grid`, `comet`; свой PNG-куб неба (`customsky/`), перезагрузка командой `.sky reload`.
+- **Темы** — экспорт/импорт JSON: `.theme export`, `.theme code` (base64 в чат), `.theme import`, `.theme save`, `.theme load`. Свои темы лежат в `themes/`.
+- **SeedCracker** — сбор наблюдений (структуры/фичи), прямое чтение сида в одиночке, реестр солверов и экспорт. Команды `.seed <info|here|export|solve|clear>`. Многопользовательское решение — один именованный слот в интерфейсе солвера.
+- **ElytraBoost** — отдельный от ElytraTarget таймер-бустер фейерверками в полёте.
+- **BoatFly** и **EntitySpeed** — полёт на лодке и ускорение лодок, лошадей и страйдеров.
+- **ElytraStep** — автоматический подъём по стенам в планировании без приземления.
+- **AutoWalk + Waypoints** — навигация до точки, а не просто «вперёд»: поворот к цели, прыжок через препятствия, остановка у обрыва/лавы. Точки сохраняются в JSON, команды `.wp add|remove|list|goto|off|clear`, маркеры с beam-ом в мире.
+- **AntiAim** — случайный доворот прицела против проверок ротаций и наблюдателей.
+- **AutoMinePlayer** — копает вниз на N блоков под врагом и под собой.
+- **Phase** переписан под 1.21.11: sneak-гейт (по умолчанию вкл), требование стены, один клип на нажатие, порядок из трёх пакетов (from → to → to).
+- **Долги NoRender закрыты**: fog (через `EnvironmentAttributeInterpolator`), огонь/вода/тотем (`InGameOverlayRendererMixin`), частицы (`ParticleManagerMixin`), броня/здоровье/еда (`InGameHud`), hurtCam сложен в `GameRendererMixin.tiltViewWhenHurt`. Тумблер pumpkin удалён — в 1.21.11 нет отдельного оверлея тыквы.
+- **Reach / HitBox / KillAura** пересчитаны под `getAttackRange()` и кинетическое копьё: KillAura берёт `min(range ауры, Reach, серверный reach)`, HitBox ограничивает расширение hitbox-маргином компонента.
+- **Linux** — свой лоадер на python3, без Prism/TL Legacy: офлайн-сессия (только ник), сам скачивает JDK/Minecraft/Fabric, сам находит папку игры. **Windows** — прежний `LetoWareLoader.exe`, jar 2.0.1 вшит внутрь.
+
 ## Возможности
 
 | | |
 |---|---|
-| **Модули** | 111 в девяти категориях: Combat, Movement, Render, Skins, Player, World, Misc, Exploit, HUD |
+| **Модули** | 137 в девяти категориях: Combat, Movement, Render, Skins, Player, World, Misc, Exploit, HUD |
 | **ClickGUI** | жидкое стекло, открывается на `Right Shift`, поиск, избранное, привязки из чата |
-| **HUD** | 13 виджетов на стеклянных панелях, перетаскивание мышью, раскладка сохраняется |
-| **Темы** | 24 палитры с собственным акцентом |
-| **Скины** | мечи, луки, тотемы и блоки — пресеты или своя картинка |
-| **Модель игрока** | гало, орбиты, аура и корона над игроками |
+| **HUD** | 14 виджетов на стеклянных панелях, перетаскивание мышью, раскладка сохраняется |
+| **Темы** | 24 палитры, импорт/экспорт JSON и base64-кодом |
+| **Скины** | мечи, копья, топоры, щиты, луки, тотемы и блоки — пресеты или своя картинка |
+| **Модель игрока** | гало, орбиты, аура, крылья, питомцы, эмоции и корона над игроками |
 | **Обходы** | пакетные режимы под Grim 2.3.44 / 2.3.60 / 2.3.65 / 2.3.71 / 2.3.73 в Velocity, NoSlow, Criticals, Speed |
 | **Профили AC** | селектор только там, где он реально меняет цифры: aura, trigger, Velocity, Speed, Step, Strafe, FastLadder, LongJump, Spider, HitBox, Timer |
+| **Навигация** | Waypoints + AutoWalk до точки, `.wp` команды, маркеры в мире |
 | **Конфиги** | JSON с автосейвом, отдельный файл на каждый профиль |
-| **Запуск** | один `LetoWareLoader.exe`, jar вшит внутрь |
+| **Запуск** | Windows — один `LetoWareLoader.exe`, Linux — `LetoWare-2.0.1-Linux.tar.gz` с собственным лоадером |
 
 ## Скачать
 
 Обе версии работают **без лицензии** — вход по нику, офлайн-аккаунт, никакого входа в Microsoft. Майнкрафт скачивается сам, если игры на машине нет.
 
-**Windows** — один файл `LetoWareLoader.exe`, jar клиента 2.0.0 уже внутри.
+**Windows** — один файл `LetoWareLoader.exe`, jar клиента 2.0.1 уже внутри.
 
 1. Скачай `LetoWareLoader.exe` и запусти.
 2. Впиши ник и ОЗУ (папку можно оставить как есть).
 3. Нажми **LOAD LETOWARE**.
 
-Лоадер сам скачивает JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.0.jar` в `mods`. Запуск идёт офлайн-сессией: ник из поля, `accessToken=0`, UUID считается из ника — как на пиратке. Дальше игра стартует сразу, без стороннего лаунчера.
+Лоадер сам скачивает JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.1.jar` в `mods`. Запуск идёт офлайн-сессией: ник из поля, `accessToken=0`, UUID считается из ника — как на пиратке. Дальше игра стартует сразу, без стороннего лаунчера.
 
-**Linux** — один файл `LetoWare-2.0.0-Linux.tar.gz`.
+**Linux** — один файл `LetoWare-2.0.1-Linux.tar.gz`.
 
 ```bash
-tar -xzf LetoWare-2.0.0-Linux.tar.gz
+tar -xzf LetoWare-2.0.1-Linux.tar.gz
 cd LetoWare
 ./install-linux.sh                 # ник Player
 ./install-linux.sh --nick Steve    # свой ник
@@ -63,7 +84,7 @@ cd LetoWare
 - приватный **Java 21** (Temurin JRE) — если на машине нет подходящей, кладёт в `<папка>/.letoware/jre`, системную не трогает;
 - **Minecraft 1.21.11** напрямую с Mojang: клиентский jar, библиотеки, нативы, все ассеты;
 - **Fabric Loader 0.20.1** и **Fabric API**;
-- **`letoware-2.0.0.jar`** в `mods` (старые `letoware-*.jar` удаляются).
+- **`letoware-2.0.1.jar`** в `mods` (старые `letoware-*.jar` удаляются).
 
 И сразу запускает игру офлайн-сессией: ник из `--nick`, `accessToken=0`, UUID из ника — как на пиратке, без входа в Microsoft. Повторный запуск ничего не качает заново.
 
@@ -76,43 +97,43 @@ cd LetoWare
 ## Установка вручную
 
 1. Установи **Fabric Loader 0.20.1+** для Minecraft **1.21.11**.
-2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-2.0.0.jar` в `.minecraft/mods`.
+2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-2.0.1.jar` в `.minecraft/mods`.
 3. Запусти профиль Fabric.
 
 ## Модули
 
 | Категория | Кол-во | Что внутри |
 |-----------|:------:|------------|
-| **Combat** | 25 | KillAura, LegitAura, TriggerBot, Reach, Velocity, AutoCrystal, AutoTrap, Surround, Criticals |
-| **Movement** | 16 | Speed, Fly, ElytraFly, NoFall, SafeWalk, Scaffold, Step, LongJump, Strafe |
-| **Render** | 16 | ESP, Nametags, Chams, XRay, Tracers, HoleESP, Trajectories, AspectRatio, FreeCam |
-| **Skins** | 3 | SwordSkin, BowSkin, TotemSkin |
+| **Combat** | 27 | KillAura, LegitAura, TriggerBot, Reach, HitBox, Velocity, AntiAim, AutoCrystal, AutoTrap, Surround |
+| **Movement** | 22 | Speed, Fly, ElytraFly, ElytraBoost, ElytraStep, BoatFly, EntitySpeed, AutoWalk, NoFall, Step |
+| **Render** | 26 | ShaderHUD, KillEffects, ESP, Nametags, Chams, XRay, Trail, Capes, CustomSky, NoRender |
+| **Skins** | 7 | SwordSkin, SpearSkin, AxeSkin, ShieldSkin, BowSkin, TotemSkin, BlockSkin |
 | **Player** | 13 | AutoTotem, AutoArmor, AutoEat, AutoTool, AutoLogin, ChestStealer, FastPlace |
-| **World** | 5 | AutoFarm, AutoTunnel, Builder, Nuker, Ambience |
+| **World** | 8 | Waypoints, AutoMinePlayer, SeedCracker, AutoFarm, AutoTunnel, Builder, Nuker |
 | **Misc** | 11 | DiscordRPC, Timer, Blink, FakeLag, PingSpoof, AntiCrash, Radio, Spammer |
 | **Exploit** | 9 | Disabler, PacketFly, Phase, NoClip, FastMine, AntiHunger, NoKick |
-| **HUD** | 13 | Watermark, ModuleList, TargetHUD, ArmorHUD, InventoryHUD, StaffList, RadioHUD |
+| **HUD** | 14 | Watermark, ModuleList, TargetHUD, ArmorHUD, InventoryHUD, StaffList, Keystrokes, RadioHUD |
 
 <details>
 <summary><b>Полный список модулей</b></summary>
 
-**Combat (25)**
-`AntiBot` `AutoAnchor` `AutoArmor` `AutoCity` `AutoCrystal` `AutoGapple` `AutoLog` `AutoMace` `AutoPot` `AutoSword` `AutoTotem` `AutoTrap` `AutoWeb` `Backtrack` `BowAimbot` `Criticals` `HitBox` `HoleFiller` `KillAura` `LegitAura` `Reach` `Surround` `TargetStrafe` `TriggerBot` `Velocity`
+**Combat (27)**
+`AntiAim` `AntiBot` `AutoAnchor` `AutoArmor` `AutoCity` `AutoCrystal` `AutoGapple` `AutoLog` `AutoMace` `AutoPot` `AutoSpear` `AutoSword` `AutoTotem` `AutoTrap` `AutoWeb` `Backtrack` `BowAimbot` `Criticals` `ElytraTarget` `HitBox` `HoleFiller` `KillAura` `LegitAura` `Reach` `Surround` `TriggerBot` `Velocity`
 
-**Movement (16)**
-`AirJump` `ElytraFly` `FastLadder` `Fly` `InventoryMove` `Jesus` `LongJump` `NoFall` `NoSlow` `SafeWalk` `Scaffold` `Speed` `Spider` `Sprint` `Step` `Strafe`
+**Movement (22)**
+`AirJump` `AutoWalk` `BoatFly` `ElytraBoost` `ElytraFly` `ElytraStep` `EntitySpeed` `FastLadder` `Fly` `InventoryMove` `Jesus` `LongJump` `NoFall` `NoSlow` `SafeWalk` `Scaffold` `Speed` `Spider` `Sprint` `Step` `Strafe` `TargetStrafe`
 
-**Render (16)**
-`AspectRatio` `CameraTweaks` `Chams` `ChinaHat` `ESP` `FreeCam` `Fullbright` `HoleESP` `ItemESP` `Nametags` `NoRender` `StorageESP` `Tracers` `Trail` `Trajectories` `XRay`
+**Render (26)**
+`AspectRatio` `CameraTweaks` `Capes` `Chams` `ChinaHat` `CustomSky` `ESP` `Emotes` `FreeCam` `Fullbright` `HitFX` `HoleESP` `ItemESP` `JumpFX` `KillEffects` `Nametags` `NoRender` `Pets` `PlayerModel` `ShaderHUD` `StorageESP` `Tracers` `Trail` `Trajectories` `Wings` `XRay`
 
-**Skins (3)**
-`BowSkin` `SwordSkin` `TotemSkin`
+**Skins (7)**
+`AxeSkin` `BlockSkin` `BowSkin` `ShieldSkin` `SpearSkin` `SwordSkin` `TotemSkin`
 
 **Player (13)**
 `AntiAFK` `AutoEat` `AutoFish` `AutoLogin` `AutoReconnect` `AutoRespawn` `AutoTool` `ChestStealer` `FastBreak` `FastPlace` `MiddleClick` `NoHurtCam` `NoRotate`
 
-**World (5)**
-`Ambience` `AutoFarm` `AutoTunnel` `Builder` `Nuker`
+**World (8)**
+`Ambience` `AutoFarm` `AutoMinePlayer` `AutoTunnel` `Builder` `Nuker` `SeedCracker` `Waypoints`
 
 **Misc (11)**
 `Achievements` `AntiCrash` `AutoSell` `Bypass` `DiscordRPC` `FakePlayer` `NameProtect` `PingSpoof` `Radio` `Spammer` `Timer`
@@ -120,20 +141,24 @@ cd LetoWare
 **Exploit (9)**
 `AntiHunger` `Blink` `Disabler` `FakeLag` `FastMine` `NoClip` `NoKick` `PacketFly` `Phase`
 
-**HUD (13)**
-`ArmorHUD` `CooldownList` `EffectList` `InfoHUD` `InventoryHUD` `KeybindList` `ModuleList` `PopCounterHUD` `RadioHUD` `ScoreboardHUD` `StaffList` `TargetHUD` `Watermark`
+**HUD (14)**
+`ArmorHUD` `CooldownList` `EffectList` `InfoHUD` `InventoryHUD` `KeybindList` `Keystrokes` `ModuleList` `PopCounterHUD` `RadioHUD` `ScoreboardHUD` `StaffList` `TargetHUD` `Watermark`
 
 </details>
 
 ## Скины
 
-Вкладка **Skins** в ClickGUI — три модуля, у каждого свой выбор.
+Вкладка **Skins** в ClickGUI — семь модулей, у каждого свой выбор.
 
 | Модуль | Что меняет | Пресеты |
 |--------|------------|---------|
 | `SwordSkin` | текстуру любого меча | Karambit, M9, Butterfly, Talon, Flip, Bowie, Custom |
+| `SpearSkin` | копья | пресеты + Custom |
+| `AxeSkin` | топоры | пресеты + Custom |
+| `ShieldSkin` | плиту щита | пресеты + Custom |
 | `BowSkin` | лук и все три кадра натяжения | AWP, Scout, Custom |
 | `TotemSkin` | тотем | Gold, Custom |
+| `BlockSkin` | палитру блоков | свои цвета/текстуры |
 
 Своя картинка: положи PNG в папку `skins/` рядом с конфигами и выбери **Custom**.
 
@@ -165,7 +190,11 @@ cd LetoWare
 | `.toggle <module>` | включить или выключить модуль |
 | `.bind <module> <key>` | привязать модуль к клавише |
 | `.config <name\|list\|save\|load>` | конфиги |
-| `.theme <name\|list\|next>` | темы |
+| `.theme <name\|list\|next>` | переключение тем |
+| `.theme export\|code\|import\|save\|load` | экспорт/импорт темы (файл или base64-код) |
+| `.sky reload` | перечитать PNG-куб CustomSky |
+| `.wp add\|remove\|list\|goto\|off\|clear` | вейпоинты и навигация AutoWalk |
+| `.seed info\|here\|export\|solve\|clear` | наблюдения SeedCracker, экспорт, солвер |
 | `.hud` | редактор HUD |
 | `.friend <add\|remove> <name>` | друзья |
 | `.panic` | выключить всё |
@@ -177,9 +206,12 @@ cd LetoWare
 ```
 .minecraft/
 ├── mods/
-│   └── letoware-2.0.0.jar
+│   └── letoware-2.0.1.jar
 ├── config/letoware/
 │   ├── configs/<name>.json     модули, бинды, настройки, HUD
+│   ├── themes/                 свои темы JSON
+│   ├── waypoints.json          точки Waypoints
+│   ├── customsky/              свой PNG-куб неба
 │   ├── auth.txt                пароль AutoLogin
 │   ├── friends.txt             друзья
 │   └── skins/                  sword.png, bow.png, totem.png
@@ -197,7 +229,7 @@ cd LetoWare
 ```powershell
 # только мод
 .\gradlew.bat build
-# jar: build\libs\letoware-2.0.0.jar
+# jar: build\libs\letoware-2.0.1.jar
 ```
 
 Полная сборка — мод, лоадер и свежий exe в корне:
@@ -212,30 +244,33 @@ cd LetoWare
 .\build-deploy.ps1 -Deploy
 ```
 
-`build.ps1` — короткая сборка мода: ищет `JAVA_HOME` или локальный `jdk\`, запускает `gradle build` и обновляет payload лоадера.
+`build.ps1` — короткая сборка мода: ищет `JAVA_HOME` или локальный `jdk\`, запускает `gradle build` и обновляет payload лоадера. На Linux exe кросс-собирается `./build-loader-linux.sh` (.NET SDK 8+).
 
 ## Структура репозитория
 
 ```
 LetoWare/
-├── LetoWareLoader.exe          готовый лоадер, jar вшит внутрь
+├── LetoWareLoader.exe          готовый лоадер, jar 2.0.1 вшит внутрь
 ├── assets/logo.svg             логотип
 ├── build.gradle                Gradle + Loom 1.19.6
 ├── gradle.properties           версии MC / yarn / loader / API
 ├── build.ps1                   сборка мода
 ├── build-deploy.ps1            мод + лоадер + раскладка
+├── build-loader-linux.sh       кросс-сборка exe на Linux
+├── letoware.py                 Linux-лоадер: скачивание, установка, запуск
+├── install-linux.sh            точка входа Linux-лоадера
 ├── src/main/java/com/leto/ware/
 │   ├── LetoWare.java           entrypoint
 │   ├── module/                 Module, ModuleManager, Category
 │   ├── setting/                Bool, Number, Enum, Multi, Key, Color, String
 │   ├── modules/                combat, movement, render, player, world, misc, exploit, skins
-│   ├── hud/                    13 виджетов + HudManager
+│   ├── hud/                    14 виджетов + HudManager
 │   ├── gui/                    ClickGUI, HudEditor
 │   ├── render/                 Render2D, Render3D, Projection
 │   ├── config/                 JSON-конфиги, автосейв
-│   ├── theme/                  10 палитр
-│   ├── util/                   Rotations, Packets, Blocks, SmoothAim, Timer, SkinPack
-│   └── mixin/                  24 миксина
+│   ├── theme/                  24 палитры, импорт/экспорт
+│   ├── util/                   Rotations, Packets, Blocks, SmoothAim, Timer, SkinPack, WaypointManager
+│   └── mixin/                  26 миксинов
 ├── src/main/resources/         fabric.mod.json, leto.mixins.json
 └── Loader/                     WinForms-лоадер: LoaderForm.cs, Launcher.cs
 ```
@@ -243,10 +278,17 @@ LetoWare/
 ## Технические детали
 
 - **Проекция.** ESP и Nametags берут реальную FOV кадра из `GameRenderer`, а не считают её на глаз — рамки не расходятся с моделью при смене FOV и зума. `AspectRatio` масштабирует клип-пространство по X и ту же поправку отдаёт в `Projection`.
+- **ShaderHUD.** Никаких render target-ов и шейдерных проходов: bloom — стопка акцентных слоёв, выходящих за край панели на несколько пикселей, wash — вертикальный градиент внутри листа. Всё это 2D-заливки, совместимые с Sodium.
+- **KillEffects.** Триггер — пакет `EntityStatus` (status 3, смерть) на `ClientPlayNetworkHandler` плюс проверка недавней собственной атаки, поэтому эффект не зависит от опроса здоровья и срабатывает на серверах с кастомным уроном.
+- **Waypoints/AutoWalk.** Точки хранятся в `waypoints.json`; AutoWalk рулит в `onInput`, а не в тике — вектор движения потребляется тем же тиком, доворот идёт первым, затем вектор ставится в «вперёд». Прыжок через препятствие по флагу коллизии, остановка у больших обрывов и лавы.
+- **SeedCracker.** В одиночке читает сид встроенного сервера напрямую; в мультиплеере копит наблюдения и отдаёт их в реестр солверов. Решение сида по наблюдениям — отдельный слот `solve` в интерфейсе.
+- **Phase 1.21.11.** Sneak-гейт включён по умолчанию, требуется стена, один клип на нажатие, отправка трёх пакетов в порядке from → to → to.
+- **NoRender.** Туман — через `EnvironmentAttributeInterpolator.get` (три визуальных атрибута тумана); огонь/вода/тотем — через `InGameOverlayRendererMixin`; частицы — через `ParticleManagerMixin`; броня/здоровье/еда — через инъекции в `InGameHud`; hurtCam — в `GameRendererMixin.tiltViewWhenHurt`. Pumpkin удалён: в 1.21.11 отдельного оверлея тыквы нет.
+- **Reach/HitBox.** Reach читает `getAttackRange()` и `hitboxMargin()` компонента атаки; KillAura берёт минимум из диапазона ауры, Reach и серверного reach; HitBox ограничивает расширение маргином компонента.
 - **DiscordRPC.** Пайп Discord пишет ровно один поток и только пишет. `RandomAccessFile` держит один указатель и синхронизирует чтение и запись на объекте: блокирующий `readFully` в прошлой версии держал монитор и вешал и обновление карточки, и выход из игры.
 - **Скины.** Ресурспак собирается на лету и применяется только в момент смены скина; первый запуск ждёт прогрузки мира, чтобы перезагрузка ресурсов не наложилась на генерацию спавна.
 - **SafeWalk** не включает sneak — движение ограничивается по краю блока, камера и поза остаются обычными.
-- **Миксины.** `leto.mixins.json` объявляет 24 клиентских миксина; новые точки вмешательства ставятся с `require = 1`, чтобы несовпадение сигнатуры падало сразу, а не молча.
+- **Миксины.** `leto.mixins.json` объявляет 26 клиентских миксинов; новые точки вмешательства ставятся с `require = 1`, чтобы несовпадение сигнатуры падало сразу, а не молча.
 - **Конфиги.** JSON с автосейвом и записью при выходе; загрузка устойчива к отсутствующим полям и старым конфигам.
 
 ---

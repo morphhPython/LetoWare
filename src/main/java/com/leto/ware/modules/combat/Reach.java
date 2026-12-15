@@ -35,6 +35,39 @@ public class Reach extends Module {
         return instance == null || !instance.enabled() ? 4.5f : instance.blockReach.floatValue();
     }
 
+    /**
+     * Entity reach with the weapon's own range folded in.
+     *
+     * <p>1.21.11 resolves attack reach through {@code LivingEntity.getAttackRange()}
+     * and an {@code AttackRangeComponent}: a spear reaches further than a sword,
+     * creative reaches further than survival, and a component can carry a
+     * per-weapon bonus. Reading only the module setting made every weapon behave
+     * like a sword and made the kinetic spear shorter than vanilla.
+     */
+    public static double rangeFor(net.minecraft.entity.LivingEntity target) {
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        double vanilla = 3.0;
+        if (client.player != null && target != null) {
+            try {
+                var component = client.player.getAttackRange();
+                vanilla = component.getEffectiveMaxRange(target) + component.hitboxMargin();
+            } catch (RuntimeException ignored) {
+                // Component missing on an odd entity: fall back to the attribute.
+            }
+        }
+        return Math.max(vanilla, entityReach());
+    }
+
+    /** Interaction range for blocks, which is a separate attribute in 1.21.11. */
+    public static double blockRangeFor() {
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        double vanilla = 4.5;
+        if (client.player != null) {
+            vanilla = Math.max(vanilla, client.player.getBlockInteractionRange());
+        }
+        return Math.max(vanilla, blockReach());
+    }
+
     @Override
     public String suffix() {
         return String.format("%.2f", blocks.value());

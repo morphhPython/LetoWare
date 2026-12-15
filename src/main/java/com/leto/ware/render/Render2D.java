@@ -204,6 +204,10 @@ public final class Render2D {
         Palette palette = p();
         float e = Math.max(0f, Math.min(1f, elevation));
 
+        // Upstream: bloom bleed sits under the sheet, so the shadow and body
+        // are painted over its inner half.
+        com.leto.ware.modules.render.ShaderHUD.decorate(ctx, x, y, w, h, radius);
+
         // Cast shadow grows with lift.
         int shadowStrength = (int) (58 + 66 * e);
         shadow(ctx, x, y + 1, w, h, radius, shadowStrength);
@@ -211,6 +215,9 @@ public final class Render2D {
         // Body: dark tinted glass, slight accent in the mix.
         int body = palette.alpha(palette.panel(), 214);
         rounded(ctx, x, y, w, h, radius, body);
+
+        // Downstream: inner wash sits on the body, under frost and rims.
+        com.leto.ware.modules.render.ShaderHUD.wash(ctx, x, y, w, h, radius);
 
         // Frost: light pooling at the top, thinning toward the middle.
         int frostTop = palette.alpha(0xFFFFFF, (int) (26 + 10 * e));

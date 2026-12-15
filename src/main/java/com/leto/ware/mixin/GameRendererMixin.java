@@ -18,7 +18,9 @@ public class GameRendererMixin {
     private void leto$noHurtCam(net.minecraft.client.util.math.MatrixStack matrices, float tickDelta, CallbackInfo ci) {
         // 1.21.11 passes the matrix stack into this one now; the old float-only
         // descriptor fails the mixin check at class load.
-        if (NoHurtCam.active()) {
+        // NoRender carries the same toggle: one module is enough to kill the
+        // tilt, and two independent switches read as a bug.
+        if (NoHurtCam.active() || com.leto.ware.modules.render.NoRender.hide(n -> n.hurtCam)) {
             ci.cancel();
         }
     }

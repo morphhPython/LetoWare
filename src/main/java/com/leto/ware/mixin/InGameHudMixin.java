@@ -98,18 +98,31 @@ public class InGameHudMixin {
         }
     }
 
-    /**
-     * Fire, water and pumpkin are rendered as one blob in 1.21.11, so the whole
-     * pass is dropped only when all three are switched on. Anything else would
-     * silently remove overlays the user asked to keep.
-     */
-    @Inject(method = "renderMiscOverlays", at = @At("HEAD"), cancellable = true)
-    private void leto$hideMiscOverlays(DrawContext context, RenderTickCounter counter, CallbackInfo ci) {
-        NoRender module = NoRender.get();
-        if (module == null || !module.enabled()) {
-            return;
+    // Fire, water and the totem pop moved to InGameOverlayRenderer in 1.21.11;
+    // those toggles are hooked in InGameOverlayRendererMixin.
+
+    @Inject(method = "renderArmor", at = @At("HEAD"), cancellable = true)
+    private static void leto$hideArmor(DrawContext context, net.minecraft.entity.player.PlayerEntity player,
+                                       int y, int width, int height, int x, CallbackInfo ci) {
+        if (NoRender.hide(n -> n.armor)) {
+            ci.cancel();
         }
-        if (module.fire.value() && module.water.value() && module.pumpkin.value()) {
+    }
+
+    @Inject(method = "renderHealthBar", at = @At("HEAD"), cancellable = true)
+    private void leto$hideHealth(DrawContext context, net.minecraft.entity.player.PlayerEntity player,
+                                 int x, int y, int width, int height, float maxHealth,
+                                 int absorbed, int heartRows, int barHeight, boolean blinking,
+                                 CallbackInfo ci) {
+        if (NoRender.hide(n -> n.health)) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "renderFood", at = @At("HEAD"), cancellable = true)
+    private void leto$hideFood(DrawContext context, net.minecraft.entity.player.PlayerEntity player,
+                               int x, int y, CallbackInfo ci) {
+        if (NoRender.hide(n -> n.hunger)) {
             ci.cancel();
         }
     }

@@ -26,6 +26,7 @@ public class ClientPlayerInteractionManagerMixin {
     private void leto$critBeforeAttack(PlayerEntity player, Entity target, CallbackInfo ci) {
         if (player instanceof ClientPlayerEntity client && client == com.leto.ware.LetoWare.mc().player) {
             Criticals.beforeAttack(target);
+            com.leto.ware.modules.render.KillEffects.onAttack(target);
         }
     }
 }

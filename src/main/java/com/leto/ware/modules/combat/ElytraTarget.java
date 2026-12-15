@@ -12,7 +12,6 @@ import com.leto.ware.util.Rotations;
 import com.leto.ware.util.Timer;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
 import net.minecraft.util.math.Vec3d;
 
 /**
@@ -62,16 +61,11 @@ public class ElytraTarget extends Module {
     private final NumberSetting turnSpeed = number("Turn", "Smooth aim, degrees per tick.", 18.0, 1.0, 60.0, 0.5, " deg");
 
     private final BoolSetting autoStart = bool("Auto start", "Deploy the elytra in the air.", true);
-    private final BoolSetting firework = bool("Firework", "Boost with an offhand firework.", true);
-    private final NumberSetting boostDelay = number("Boost delay", "Ticks between boosts.", 12, 4, 40, 1, "t");
-    private final NumberSetting boostBelow = number("Boost under", "Boost below this speed, blocks per tick.",
-            1.5, 0.4, 3.0, 0.05);
     private final BoolSetting attack = bool("Attack", "Swing when a pass is in range.", true);
     private final NumberSetting cps = number("CPS", "Attack cadence.", 12.0, 1.0, 20.0, 0.5);
     private final BoolSetting swing = bool("Swing", "Client-side swing animation.", true);
 
     private final Timer attackTimer = new Timer();
-    private int boostCooldown;
     private float[] aim = new float[2];
     private boolean aimReady;
     private LivingEntity lastTarget;
@@ -83,7 +77,6 @@ public class ElytraTarget extends Module {
 
     @Override
     public void onDisable() {
-        boostCooldown = 0;
         aimReady = false;
         lastTarget = null;
         attackTimer.reset();
@@ -106,8 +99,7 @@ public class ElytraTarget extends Module {
         LivingEntity target = CombatUtil.best(targets, range.value(), 360, false);
         if (target == null) {
             lastTarget = null;
-            boostCooldown = 0;
-            return;
+                return;
         }
         if (target != lastTarget) {
             lastTarget = target;
@@ -169,8 +161,6 @@ public class ElytraTarget extends Module {
             }
         }
 
-        boost();
-
         if (attack.value()) {
             double weaponRange = mc.player.getAttackRange().getEffectiveMaxRange(target);
             double distance = Reach.serverDistanceTo(target);
@@ -208,26 +198,6 @@ public class ElytraTarget extends Module {
             angle += 360.0f;
         }
         return angle;
-    }
-
-    private void boost() {
-        if (!firework.value()) {
-            return;
-        }
-        if (boostCooldown > 0) {
-            boostCooldown--;
-            return;
-        }
-        Vec3d velocity = mc.player.getVelocity();
-        double horizontal = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-        if (horizontal >= boostBelow.value()) {
-            return;
-        }
-        if (!mc.player.getOffHandStack().isOf(Items.FIREWORK_ROCKET)) {
-            return;
-        }
-        Packets.useItem(Hand.OFF_HAND);
-        boostCooldown = (int) boostDelay.value();
     }
 
     private double floorBelow() {

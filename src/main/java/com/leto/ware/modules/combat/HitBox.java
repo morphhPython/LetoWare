@@ -62,6 +62,25 @@ public class HitBox extends Module {
         if (factor <= 1.0f) {
             return base;
         }
+        if (instance.clamp.value()) {
+            // The server's own tolerance is the component's hitbox margin, per
+            // axis. Expanding past it cannot create a hit it would accept; it
+            // only desyncs the client box, so the clamp stops exactly there.
+            double margin = 0.0;
+            try {
+                var component = net.minecraft.client.MinecraftClient.getInstance().player.getAttackRange();
+                margin = component.hitboxMargin();
+            } catch (RuntimeException ignored) {
+                margin = 0.0;
+            }
+            double maxExtraX = base.getLengthX() * (factor - 1) * 0.5;
+            double maxExtraZ = base.getLengthZ() * (factor - 1) * 0.5;
+            if (margin > 0) {
+                maxExtraX = Math.min(maxExtraX, margin);
+                maxExtraZ = Math.min(maxExtraZ, margin);
+            }
+            return base.expand(maxExtraX, 0, maxExtraZ);
+        }
         double extraX = base.getLengthX() * (factor - 1) * 0.5;
         double extraZ = base.getLengthZ() * (factor - 1) * 0.5;
         return base.expand(extraX, 0, extraZ);

@@ -201,7 +201,11 @@ public class KillAura extends Module {
         }
 
         ServerProfile server = server();
-        double reachCap = Math.min(range.value(), server.reach());
+        // Aura range and the Reach module both contribute; the anti-cheat
+        // profile is the final ceiling. Weapon-specific range (spear, mace) is
+        // applied by those modules through getAttackRange().
+        double reachCap = Math.min(Math.max(range.value(),
+                com.leto.ware.modules.combat.Reach.entityReach()), server.reach());
 
         // Sprint comes back on the tick after a stop-sprint hit.
         if (resprint) {

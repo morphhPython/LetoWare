@@ -77,6 +77,32 @@ public final class Reach {
     }
 
     /**
+     * The distance the server accepts, in its own units.
+     *
+     * <p>{@code AttackRangeComponent.isWithinRange} allows max range plus the
+     * component's hitbox margin, measured from the eye to the target box. A
+     * client that compares against the bare max is always stricter than the
+     * server and drops hits it was allowed to send - the spear noticed first
+     * because its component carries a large margin.
+     */
+    public static double serverRange(LivingEntity attacker, LivingEntity target) {
+        if (attacker == null || target == null) {
+            return 3.0;
+        }
+        try {
+            var component = attacker.getAttackRange();
+            return component.getEffectiveMaxRange(target) + component.hitboxMargin();
+        } catch (RuntimeException e) {
+            return 3.0;
+        }
+    }
+
+    /** Server acceptance test using the component's own margin. */
+    public static boolean serverAccepts(LivingEntity attacker, LivingEntity target) {
+        return distance(attacker.getEyePos(), serverBox(target)) <= serverRange(attacker, target);
+    }
+
+    /**
      * Aim point inside the box.
      *
      * Uses the entry face of the box along the eye ray, then walks a fraction of

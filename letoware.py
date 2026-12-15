@@ -46,8 +46,8 @@ FABRIC_API_PROJECT = (
 ADOPTIUM_JRE = (
     "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jre/hotspot/normal/eclipse"
 )
-UA = "LetoWare-Installer/2.0.0"
-CLIENT_JAR_NAME = "letoware-2.0.0.jar"
+UA = "LetoWare-Installer/2.0.1"
+CLIENT_JAR_NAME = "letoware-2.0.1.jar"
 
 HERE = Path(__file__).resolve().parent
 
@@ -653,7 +653,7 @@ def launch(game_dir: Path, java: Path, vanilla: dict, fabric: dict, version_id: 
         "version_type": vanilla.get("type", "release"),
         "natives_directory": str(natives),
         "launcher_name": "LetoWare",
-        "launcher_version": "2.0.0",
+        "launcher_version": "2.0.1",
         "classpath": build_classpath(game_dir, vanilla, fabric),
         "classpath_separator": ":",
         "library_directory": str(game_dir / "libraries"),
@@ -662,7 +662,7 @@ def launch(game_dir: Path, java: Path, vanilla: dict, fabric: dict, version_id: 
     command = [str(java), f"-Xmx{ram}M", f"-Xms{min(1024, ram)}M"]
     command.append(f"-Djava.library.path={natives}")
     command.append("-Dminecraft.launcher.brand=LetoWare")
-    command.append("-Dminecraft.launcher.version=2.0.0")
+    command.append("-Dminecraft.launcher.version=2.0.1")
     for raw in collect_arguments(vanilla, "jvm") + collect_arguments(fabric, "jvm"):
         command.append(substitute(raw, variables))
 

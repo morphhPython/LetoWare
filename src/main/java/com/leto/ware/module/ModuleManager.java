@@ -60,6 +60,7 @@ public final class ModuleManager {
         register(new AutoCity());
         register(new AutoSword());
         register(new AutoLog());
+        register(new AntiAim());
         // movement
         register(new Sprint());
         register(new Speed());
@@ -77,6 +78,11 @@ public final class ModuleManager {
         register(new AirJump());
         register(new Spider());
         register(new Strafe());
+        register(new ElytraBoost());
+        register(new ElytraStep());
+        register(new BoatFly());
+        register(new EntitySpeed());
+        register(new AutoWalk());
         // render
         register(new ESP());
         register(new Tracers());
@@ -110,6 +116,8 @@ public final class ModuleManager {
         register(new Emotes());
         register(new Capes());
         register(new CustomSky());
+        register(new ShaderHUD());
+        register(new KillEffects());
         // player
         register(new AutoTool());
         register(new FastPlace());
@@ -130,6 +138,9 @@ public final class ModuleManager {
         register(new Nuker());
         register(new AutoFarm());
         register(new Builder());
+        register(new Waypoints());
+        register(new AutoMinePlayer());
+        register(new SeedCracker());
         // misc
         register(new DiscordRPC());
         register(new Spammer());

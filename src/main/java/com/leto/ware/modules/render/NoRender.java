@@ -18,7 +18,8 @@ public class NoRender extends Module {
     public final BoolSetting hurtCam = bool("Hurt cam", "Hide the damage tilt.", true);
     public final BoolSetting totem = bool("Totem", "Hide the totem pop animation.", false);
     public final BoolSetting nausea = bool("Nausea", "Hide the nether portal overlay.", true);
-    public final BoolSetting pumpkin = bool("Pumpkin", "Hide the pumpkin blur.", true);
+    // Pumpkins have no screen overlay in 1.21.11. A toggle with no hook is a
+    // dead switch, so the flag is gone until the overlay exists again.
     public final BoolSetting water = bool("Water", "Hide the underwater overlay.", true);
     public final BoolSetting weather = bool("Weather", "Hide rain and snow.", true);
     public final BoolSetting particles = bool("Particles", "Hide all particles.", false);
