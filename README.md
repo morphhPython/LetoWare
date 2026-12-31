@@ -4,13 +4,13 @@
   <h1>LetoWare</h1>
 
   <p>Клиент для Minecraft 1.21.11 на Fabric.<br>
-  146 модулей, HUD-редактор, скины предметов и один лоадер.</p>
+  142 модуля, HUD-редактор, скины предметов и один лоадер.</p>
 
   <p>
     <img src="https://img.shields.io/badge/Minecraft-1.21.11-3C8527?style=for-the-badge&logo=minecraft&logoColor=white" alt="Minecraft 1.21.11">
     <img src="https://img.shields.io/badge/Fabric-0.20.1-DBB69B?style=for-the-badge" alt="Fabric Loader 0.20.1">
     <img src="https://img.shields.io/badge/Java-21-E76F00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21">
-    <img src="https://img.shields.io/badge/version-2.0.2-2FD97A?style=for-the-badge" alt="2.0.2">
+    <img src="https://img.shields.io/badge/version-2.0.3-2FD97A?style=for-the-badge" alt="2.0.3">
     <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-B0413E?style=for-the-badge" alt="All Rights Reserved">
   </p>
 
@@ -22,54 +22,52 @@
 
 ---
 
-## Что нового в 2.0.2
+## Что нового в 2.0.3
 
-- **AutoMace** переписан: слэм проходит. Удар идёт только при падении больше 1.5 блока (порог `MaceItem`), при полной зарядке атаки 0.6, в пределах серверного reach из профиля и с ротацией, которая реально пересекает серверный хитбокс. Ветер кидается через sequenced `interactItem`, один раз за прыжок, после плавного доворота вниз. Слот возвращается на земле, при потере цели и при выключении.
-- **ShieldBreaker** — настройка в KillAura: если цель держит блок щитом, аура меняет слот на лучший топор (незерит → дерево), бьёт по кулдауну и возвращает исходный слот.
-- **AutoCart** — новая боевая автоматика на TNT-вагонетке: активатор-рельс на твёрдый блок, вагонетка, редстоун-блок рядом с рельсом. Запитанный активатор-рельс сам запускает фитиль на сервере; простая атака по стоящей вагонетке, как известно, только выбивает предмет.
-- **Parkour** — прыжок на краю только если впереди есть куда приземлиться: опора в пределах `Max drop`, два блока запаса над головой, проверка обеих половин следа.
-- **Predictions** — траектории уже летящих снарядов: своя скорость и гравитация по типу (стрелы/трезубцы, брошенные предметы, фаерболы), рейкаст по блокам и по хитбоксам сущностей, маркер и рамка в точке попадания.
-- **AutoSign** — заполняет табличку при открытии экрана редактирования: строки в настройке, разделитель `\n` или `|`, обрезка по 15 символов.
-- **AutoEnchant** — выбранные зачарования списком в настройке. Точильный камень снимает всё лишнее, наковальня ставит книги на нужные id, лишний опыт не тратится.
-- **FastUse** — только пузырьки опыта: авто-бросок по `interactItem`, смена слота и возврат, другие предметы не трогает.
-- **ChatWaypoint** — `.wp share <имя>` копирует токен в буфер. Кто вставит его в чат, получает точку автоматически: токен декодируется в `ChatHudMixin`, в чат уходит короткая строка подтверждения. Общие точки помечаются `[shared]` и видны только в своём измерении.
-- **LogoutSpots** — призраки вышедших игроков: бокс, ник, hp, броня, последний предмет в руке и время выхода. Выход определяется по пропаже из tab-листа, а не по выгрузке сущности, поэтому игрок, ушедший за прогрузку, точку не создаёт. Вернулся — маркер исчезает.
-- **KillSay** — сообщение в чат после килла. Шаблон в настройке, `{name}` подставляет ник, `{kills}` счётчик, `|` разделяет варианты, которые выбираются случайно. Триггер — тот же пакет смерти, что у KillEffects, с окном 4 секунды после своей атаки.
-- **HighwayBuilder** — прямой тоннель по направлению взгляда: поворачиваешь сам, скрипт не крутит. Ширина/высота, пол и стены по id блока из хотбара, автопрогулка вперёд. Если влетел в стену — пробивает её и продолжает highway с того же места.
-- **ClickGUI** — строковые настройки теперь редактируются прямо в карточке модуля.
+- **Оптимизация рендера** — `EntityCache` (кэш сущностей на кадр), `Visibility` (кэш рейкастов), переписанный `Projection` (матрицы один раз на кадр), облегчённый `Render2D`, кэш траекторий `Predictions`/`Trajectories`, убран `String.format` из подписей. ESP, Chams, Nametags, Tracers, ItemESP, StorageESP, PlayerModel, Wings, HitFX, Capes и CombatUtil переведены на кэши.
+- **AimAssist** — порт легит-ауры из mcgui: режимы Legit/Rage, плавное доведение мыши, FOV/дистанция, фильтры целей, человеческие задержки.
+- **TriggerBot** — переписан по state-машине mcgui с сохранением старых путей LetoWare: задержки, шанс, фильтры, удержание цели.
+- **Phase** — исправлен проход сквозь блоки, добавлен `BlockCollisionSpliteratorMixin`.
+- **Parkour** — фикс ложного отказа: скан приземления больше не обрывается на первом столбце под собой, проверяет пол под всей ступнёй и ровность уровня.
+- **3D-модели оружия** — собственный рендер в первом лице (`ModelMesh`, `WeaponModels`, `WeaponViewRenderer` + `HeldItemRendererMixin`): 23 ножа (включая CS:GO-пресеты Karambit, M9, Butterfly, Talon, Flip, Bowie, Huntsman, Gut, Falchion, Stiletto, Skeleton, Classic, Ursus, Nomad, Paracord, Survival), катана, тесак, кинжал, кукри, коса, клеймор; луки с живой тетивой и стрелой при натяжении; копья, глефы, алебарды; булавы; топоры. Анимации: idle-покачивание, наклон при спринте, дуга удара, натяжение лука, замах копья/булавы/топора.
+- **MaceSkin** — новый модуль и вкладка Maces в Skins: Iron, Gold, Diamond, Netherite, Crystal, Void с 3D-моделью и иконкой.
+- **CustomSkin** + `PlayerEntityRendererMixin` — кастомная модель/скин игрока в рантайме.
+- **Accessories** — аксессуары на игроке: шляпы, очки, уши, шарф, рюкзак.
+- **Новые визуалы** — `TargetESP`, `BlockESP`, `JumpCircles`, `AttackEffect`, `HandGlow`, `ViewModel`.
+- **Skins** — пресеты теперь задают 3D-модели оружия; PNG-файлы в `skins/` остаются для иконок и 2D-пресетов (Custom).
 
 ## Возможности
 
 | | |
 |---|---|
-| **Модули** | 146 в девяти категориях: Combat, Movement, Render, Skins, Player, World, Misc, Exploit, HUD |
+| **Модули** | 142 в девяти категориях: Combat, Movement, Render, Skins, Player, World, Misc, Exploit, HUD |
 | **ClickGUI** | жидкое стекло, открывается на `Right Shift`, поиск, избранное, привязки из чата |
 | **HUD** | 14 виджетов на стеклянных панелях, перетаскивание мышью, раскладка сохраняется |
 | **Темы** | 24 палитры, импорт/экспорт JSON и base64-кодом |
-| **Скины** | мечи, копья, топоры, щиты, луки, тотемы и блоки — пресеты или своя картинка |
-| **Модель игрока** | гало, орбиты, аура, крылья, питомцы, эмоции и корона над игроками |
+| **Скины** | 3D-модели ножей, луков, копий, булав и топоров с анимациями; щиты, тотемы, блоки и Custom-иконки |
+| **Модель игрока** | CustomSkin (свой скин/модель), аксессуары, гало, орбиты, аура, крылья, питомцы, эмоции и корона |
 | **Обходы** | пакетные режимы под Grim 2.3.44 / 2.3.60 / 2.3.65 / 2.3.71 / 2.3.73 в Velocity, NoSlow, Criticals, Speed |
 | **Профили AC** | селектор только там, где он реально меняет цифры: aura, trigger, Velocity, Speed, Step, Strafe, FastLadder, LongJump, Spider, HitBox, Timer |
 | **Навигация** | Waypoints + AutoWalk до точки, `.wp` команды, маркеры в мире |
 | **Конфиги** | JSON с автосейвом, отдельный файл на каждый профиль |
-| **Запуск** | Windows — один `LetoWareLoader.exe`, Linux — `LetoWare-2.0.2-Linux.tar.gz` с собственным лоадером |
+| **Запуск** | Windows — один `LetoWareLoader.exe`, Linux — `LetoWare-2.0.3-Linux.tar.gz` с собственным лоадером |
 
 ## Скачать
 
 Обе версии работают **без лицензии** — вход по нику, офлайн-аккаунт, никакого входа в Microsoft. Майнкрафт скачивается сам, если игры на машине нет.
 
-**Windows** — один файл `LetoWareLoader.exe`, jar клиента 2.0.2 уже внутри.
+**Windows** — один файл `LetoWareLoader.exe`, jar клиента 2.0.3 уже внутри.
 
 1. Скачай `LetoWareLoader.exe` и запусти.
 2. Впиши ник и ОЗУ (папку можно оставить как есть).
 3. Нажми **LOAD LETOWARE**.
 
-Лоадер сам скачивает JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.2.jar` в `mods`. Запуск идёт офлайн-сессией: ник из поля, `accessToken=0`, UUID считается из ника — как на пиратке. Дальше игра стартует сразу, без стороннего лаунчера.
+Лоадер сам скачивает JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.3.jar` в `mods`. Запуск идёт офлайн-сессией: ник из поля, `accessToken=0`, UUID считается из ника — как на пиратке. Дальше игра стартует сразу, без стороннего лаунчера.
 
-**Linux** — один файл `LetoWare-2.0.2-Linux.tar.gz`.
+**Linux** — один файл `LetoWare-2.0.3-Linux.tar.gz`.
 
 ```bash
-tar -xzf LetoWare-2.0.2-Linux.tar.gz
+tar -xzf LetoWare-2.0.3-Linux.tar.gz
 cd LetoWare
 ./install-linux.sh                 # ник Player
 ./install-linux.sh --nick Steve    # свой ник
@@ -80,7 +78,7 @@ cd LetoWare
 - приватный **Java 21** (Temurin JRE) — если на машине нет подходящей, кладёт в `<папка>/.letoware/jre`, системную не трогает;
 - **Minecraft 1.21.11** напрямую с Mojang: клиентский jar, библиотеки, нативы, все ассеты;
 - **Fabric Loader 0.20.1** и **Fabric API**;
-- **`letoware-2.0.2.jar`** в `mods` (старые `letoware-*.jar` удаляются).
+- **`letoware-2.0.3.jar`** в `mods` (старые `letoware-*.jar` удаляются).
 
 И сразу запускает игру офлайн-сессией: ник из `--nick`, `accessToken=0`, UUID из ника — как на пиратке, без входа в Microsoft. Повторный запуск ничего не качает заново.
 
@@ -93,46 +91,46 @@ cd LetoWare
 ## Установка вручную
 
 1. Установи **Fabric Loader 0.20.1+** для Minecraft **1.21.11**.
-2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-2.0.2.jar` в `.minecraft/mods`.
+2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-2.0.3.jar` в `.minecraft/mods`.
 3. Запусти профиль Fabric.
 
 ## Модули
 
 | Категория | Кол-во | Что внутри |
 |-----------|:------:|------------|
-| **Combat** | 27 | KillAura, LegitAura, TriggerBot, Reach, HitBox, Velocity, AntiAim, AutoCrystal, AutoTrap, Surround |
-| **Movement** | 22 | Speed, Fly, ElytraFly, ElytraBoost, ElytraStep, BoatFly, EntitySpeed, AutoWalk, NoFall, Step |
-| **Render** | 26 | ShaderHUD, KillEffects, ESP, Nametags, Chams, XRay, Trail, Capes, CustomSky, NoRender |
-| **Skins** | 7 | SwordSkin, SpearSkin, AxeSkin, ShieldSkin, BowSkin, TotemSkin, BlockSkin |
-| **Player** | 13 | AutoTotem, AutoArmor, AutoEat, AutoTool, AutoLogin, ChestStealer, FastPlace |
-| **World** | 8 | Waypoints, AutoMinePlayer, SeedCracker, AutoFarm, AutoTunnel, Builder, Nuker |
-| **Misc** | 11 | DiscordRPC, Timer, Blink, FakeLag, PingSpoof, AntiCrash, Radio, Spammer |
-| **Exploit** | 9 | Disabler, PacketFly, Phase, NoClip, FastMine, AntiHunger, NoKick |
+| **Combat** | 29 | KillAura, LegitAura, AimAssist, TriggerBot, Reach, HitBox, Velocity, AutoCart, AutoCrystal, AutoTrap |
+| **Movement** | 23 | Speed, Fly, ElytraFly, Parkour, LongJump, NoFall, Step, Scaffold, TargetStrafe, AutoWalk |
+| **Render** | 35 | ESP, Nametags, Chams, Tracers, TargetESP, BlockESP, JumpCircles, AttackEffect, HandGlow, ViewModel, Accessories, CustomSkin |
+| **Skins** | 8 | SwordSkin, SpearSkin, AxeSkin, MaceSkin, ShieldSkin, BowSkin, TotemSkin, BlockSkin |
+| **Player** | 14 | AutoTotem, AutoArmor, AutoEat, AutoTool, ChestStealer, FastUse, FastPlace, AutoLogin |
+| **World** | 8 | Waypoints, AutoMinePlayer, SeedCracker, AutoFarm, AutoTunnel, Builder, Nuker, Ambience |
+| **Misc** | 16 | Timer, Blink, AutoSign, AutoEnchant, LogoutSpots, KillSay, HighwayBuilder, PingSpoof |
+| **Exploit** | 9 | Disabler, PacketFly, Phase, NoClip, PacketFly, FastMine, AntiHunger, NoKick |
 | **HUD** | 14 | Watermark, ModuleList, TargetHUD, ArmorHUD, InventoryHUD, StaffList, Keystrokes, RadioHUD |
 
 <details>
 <summary><b>Полный список модулей</b></summary>
 
-**Combat (27)**
-`AntiAim` `AntiBot` `AutoAnchor` `AutoArmor` `AutoCity` `AutoCrystal` `AutoGapple` `AutoLog` `AutoMace` `AutoPot` `AutoSpear` `AutoSword` `AutoTotem` `AutoTrap` `AutoWeb` `Backtrack` `BowAimbot` `Criticals` `ElytraTarget` `HitBox` `HoleFiller` `KillAura` `LegitAura` `Reach` `Surround` `TriggerBot` `Velocity`
+**Combat (29)**
+`AimAssist` `AntiAim` `AntiBot` `AutoAnchor` `AutoArmor` `AutoCart` `AutoCity` `AutoCrystal` `AutoGapple` `AutoLog` `AutoMace` `AutoPot` `AutoSpear` `AutoSword` `AutoTotem` `AutoTrap` `AutoWeb` `Backtrack` `BowAimbot` `Criticals` `ElytraTarget` `HitBox` `HoleFiller` `KillAura` `LegitAura` `Reach` `Surround` `TriggerBot` `Velocity`
 
-**Movement (22)**
-`AirJump` `AutoWalk` `BoatFly` `ElytraBoost` `ElytraFly` `ElytraStep` `EntitySpeed` `FastLadder` `Fly` `InventoryMove` `Jesus` `LongJump` `NoFall` `NoSlow` `SafeWalk` `Scaffold` `Speed` `Spider` `Sprint` `Step` `Strafe` `TargetStrafe`
+**Movement (23)**
+`AirJump` `AutoWalk` `BoatFly` `ElytraBoost` `ElytraFly` `ElytraStep` `EntitySpeed` `FastLadder` `Fly` `InventoryMove` `Jesus` `LongJump` `NoFall` `NoSlow` `Parkour` `SafeWalk` `Scaffold` `Speed` `Spider` `Sprint` `Step` `Strafe` `TargetStrafe`
 
-**Render (26)**
-`AspectRatio` `CameraTweaks` `Capes` `Chams` `ChinaHat` `CustomSky` `ESP` `Emotes` `FreeCam` `Fullbright` `HitFX` `HoleESP` `ItemESP` `JumpFX` `KillEffects` `Nametags` `NoRender` `Pets` `PlayerModel` `ShaderHUD` `StorageESP` `Tracers` `Trail` `Trajectories` `Wings` `XRay`
+**Render (35)**
+`Accessories` `AspectRatio` `AttackEffect` `BlockESP` `CameraTweaks` `Capes` `Chams` `ChinaHat` `CustomSkin` `CustomSky` `ESP` `Emotes` `FreeCam` `Fullbright` `HandGlow` `HitFX` `HoleESP` `ItemESP` `JumpCircles` `JumpFX` `KillEffects` `Nametags` `NoRender` `Pets` `PlayerModel` `Predictions` `ShaderHUD` `StorageESP` `TargetESP` `Tracers` `Trail` `Trajectories` `ViewModel` `Wings` `XRay`
 
-**Skins (7)**
-`AxeSkin` `BlockSkin` `BowSkin` `ShieldSkin` `SpearSkin` `SwordSkin` `TotemSkin`
+**Skins (8)**
+`AxeSkin` `BlockSkin` `BowSkin` `MaceSkin` `ShieldSkin` `SpearSkin` `SwordSkin` `TotemSkin`
 
-**Player (13)**
-`AntiAFK` `AutoEat` `AutoFish` `AutoLogin` `AutoReconnect` `AutoRespawn` `AutoTool` `ChestStealer` `FastBreak` `FastPlace` `MiddleClick` `NoHurtCam` `NoRotate`
+**Player (14)**
+`AntiAFK` `AutoEat` `AutoFish` `AutoLogin` `AutoReconnect` `AutoRespawn` `AutoTool` `ChestStealer` `FastBreak` `FastPlace` `FastUse` `MiddleClick` `NoHurtCam` `NoRotate`
 
 **World (8)**
 `Ambience` `AutoFarm` `AutoMinePlayer` `AutoTunnel` `Builder` `Nuker` `SeedCracker` `Waypoints`
 
-**Misc (11)**
-`Achievements` `AntiCrash` `AutoSell` `Bypass` `DiscordRPC` `FakePlayer` `NameProtect` `PingSpoof` `Radio` `Spammer` `Timer`
+**Misc (16)**
+`Achievements` `AntiCrash` `AutoEnchant` `AutoSell` `AutoSign` `BypassInfo` `DiscordRPC` `FakePlayer` `HighwayBuilder` `KillSay` `LogoutSpots` `NameProtect` `PingSpoof` `Radio` `Spammer` `Timer`
 
 **Exploit (9)**
 `AntiHunger` `Blink` `Disabler` `FakeLag` `FastMine` `NoClip` `NoKick` `PacketFly` `Phase`
@@ -144,27 +142,30 @@ cd LetoWare
 
 ## Скины
 
-Вкладка **Skins** в ClickGUI — семь модулей, у каждого свой выбор.
+Вкладка **Skins** в ClickGUI — восемь модулей. Для оружия пресеты задают полноценные 3D-модели, которые рисуются в первом лице поверх ванильного рендера; для остальных предметов — текстуры и иконки.
 
 | Модуль | Что меняет | Пресеты |
 |--------|------------|---------|
-| `SwordSkin` | текстуру любого меча | Karambit, M9, Butterfly, Talon, Flip, Bowie, Custom |
-| `SpearSkin` | копья | пресеты + Custom |
-| `AxeSkin` | топоры | пресеты + Custom |
+| `SwordSkin` | 3D-модель любого меча/ножа | Karambit, M9, Butterfly, Talon, Flip, Bowie, Huntsman, Gut, Falchion, Stiletto, Skeleton, Classic, Ursus, Nomad, Paracord, Survival, Katana, Cleaver, Dagger, Kukri, Scythe, Claymore, Custom |
+| `SpearSkin` | 3D-модель копий | копьё, пика, глефа, алебарда, Golden + Custom |
+| `AxeSkin` | 3D-модель топоров | Iron, Broad, Bearded, Battle, Crystal + Custom |
+| `MaceSkin` | 3D-модель булавы | Iron, Gold, Diamond, Netherite, Crystal, Void |
 | `ShieldSkin` | плиту щита | пресеты + Custom |
-| `BowSkin` | лук и все три кадра натяжения | AWP, Scout, Custom |
+| `BowSkin` | 3D-модель лука и живую тетиву | AWP, Scout, Longbow, Recurve, Shortbow, Custom |
 | `TotemSkin` | тотем | Gold, Custom |
 | `BlockSkin` | палитру блоков | свои цвета/текстуры |
+
+Луки, копья, булавы и топоры анимированы: покачивание в покое, наклон при спринте, дуга удара, натяжение тетивы со стрелой, замах копья/булавы/топора.
 
 Своя картинка: положи PNG в папку `skins/` рядом с конфигами и выбери **Custom**.
 
 ```
-.minecraft/LetoWare/skins/sword.png    все мечи
-.minecraft/LetoWare/skins/bow.png      лук
+.minecraft/LetoWare/skins/sword.png    иконка/2D для Custom
+.minecraft/LetoWare/skins/bow.png      иконка/2D для Custom
 .minecraft/LetoWare/skins/totem.png    тотем
 ```
 
-При ручной установке папка лежит в `config/letoware/skins/`. Прозрачный фон работает, неквадратные картинки обрезаются по центру. Клиент собирает из них ресурспак `resourcepacks/LetoWareSkins`, ставит его первым в списке и перезагружает ресурсы при смене скина. Геометрия предметов остаётся ванильной — меняется только текстура, поэтому сервер ничего не замечает.
+При ручной установке папка лежит в `config/letoware/skins/`. Прозрачный фон работает, неквадратные картинки обрезаются по центру. Для иконок и 2D-пресетов клиент собирает ресурспак `resourcepacks/LetoWareSkins`, ставит его первым в списке и перезагружает ресурсы при смене скина. 3D-модели оружия рендерятся собственным кодом клиента и ресурспака не требуют.
 
 ## Управление
 
@@ -202,7 +203,7 @@ cd LetoWare
 ```
 .minecraft/
 ├── mods/
-│   └── letoware-2.0.2.jar
+│   └── letoware-2.0.3.jar
 ├── config/letoware/
 │   ├── configs/<name>.json     модули, бинды, настройки, HUD
 │   ├── themes/                 свои темы JSON
@@ -225,7 +226,7 @@ cd LetoWare
 ```powershell
 # только мод
 .\gradlew.bat build
-# jar: build\libs\letoware-2.0.2.jar
+# jar: build\libs\letoware-2.0.3.jar
 ```
 
 Полная сборка — мод, лоадер и свежий exe в корне:
@@ -246,7 +247,7 @@ cd LetoWare
 
 ```
 LetoWare/
-├── LetoWareLoader.exe          готовый лоадер, jar 2.0.2 вшит внутрь
+├── LetoWareLoader.exe          готовый лоадер, jar 2.0.3 вшит внутрь
 ├── assets/logo.svg             логотип
 ├── build.gradle                Gradle + Loom 1.19.6
 ├── gradle.properties           версии MC / yarn / loader / API
@@ -266,7 +267,7 @@ LetoWare/
 │   ├── config/                 JSON-конфиги, автосейв
 │   ├── theme/                  24 палитры, импорт/экспорт
 │   ├── util/                   Rotations, Packets, Blocks, SmoothAim, Timer, SkinPack, WaypointManager
-│   └── mixin/                  26 миксинов
+│   └── mixin/                  30 миксинов
 ├── src/main/resources/         fabric.mod.json, leto.mixins.json
 └── Loader/                     WinForms-лоадер: LoaderForm.cs, Launcher.cs
 ```

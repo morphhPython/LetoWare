@@ -105,37 +105,60 @@ public class Parkour extends Module {
                 continue;
             }
 
-            // Walk down to a floor within the drop limit.
+            // Walk down to a floor within the drop limit. The first sample
+            // (d = 0.9) is still under the block being left, so finding floor
+            // there proves nothing - the scan has to keep walking forward.
+            boolean landing = false;
             for (int down = 0; down <= (int) Math.ceil(maxDrop.value()); down++) {
                 BlockPos floor = feet.down(down);
                 if (mc.world.getBlockState(floor).getCollisionShape(mc.world, floor).isEmpty()) {
                     continue;
                 }
-                // Landing must be at least two blocks out, otherwise the jump
-                // just steps back onto the block the player is leaving.
-                return d >= 1.1 && supportSpan(px, pz, box);
+                landing = true;
+                break;
             }
-        }
-        return false;
-    }
-
-    /** Both halves of the player's footprint need the same floor. */
-    private boolean supportSpan(double x, double z, Box box) {
-        double half = (box.maxX - box.minX) * 0.5;
-        return hasFloor(x - half, z) && hasFloor(x + half, z)
-                && hasFloor(x, z - half) && hasFloor(x, z + half);
-    }
-
-    private boolean hasFloor(double x, double z) {
-        double y = mc.player.getBoundingBox().minY;
-        BlockPos base = BlockPos.ofFloored(x, y - 0.08, z);
-        for (int i = 0; i <= (int) Math.ceil(maxDrop.value()); i++) {
-            BlockPos pos = base.down(i);
-            if (!mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).isEmpty()) {
+            if (!landing) {
+                continue;
+            }
+            if (d < 1.1) {
+                continue;
+            }
+            if (supportSpan(px, pz, box, startY)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Both halves of the player's footprint need a floor near the same level. */
+    private boolean supportSpan(double x, double z, Box box, double startY) {
+        double half = (box.maxX - box.minX) * 0.5;
+        double probeY = startY - 0.08;
+        int bestY = Integer.MIN_VALUE;
+        for (double[] p : new double[][]{{x - half, z}, {x + half, z}, {x, z - half}, {x, z + half}, {x, z}}) {
+            int floorY = floorY(p[0], p[1], probeY);
+            if (floorY == Integer.MIN_VALUE) {
+                return false;
+            }
+            if (bestY == Integer.MIN_VALUE) {
+                bestY = floorY;
+            } else if (Math.abs(bestY - floorY) > 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private int floorY(double x, double z, double probeY) {
+        BlockPos base = BlockPos.ofFloored(x, probeY, z);
+        int depth = (int) Math.ceil(maxDrop.value());
+        for (int i = 0; i <= depth; i++) {
+            BlockPos pos = base.down(i);
+            if (!mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).isEmpty()) {
+                return pos.getY();
+            }
+        }
+        return Integer.MIN_VALUE;
     }
 
     @Override

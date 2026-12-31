@@ -7,6 +7,7 @@ import com.leto.ware.render.Projection;
 import com.leto.ware.render.Render2D;
 import com.leto.ware.setting.BoolSetting;
 import com.leto.ware.setting.NumberSetting;
+import com.leto.ware.util.EntityCache;
 import net.minecraft.block.entity.BarrelBlockEntity;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.ChestBlockEntity;
@@ -48,7 +49,7 @@ public class StorageESP extends Module {
         }
         double limit = range.value() * range.value();
         var playerPos = mc.player.getBlockPos();
-        for (BlockEntity blockEntity : mc.world.getBlockEntities()) {
+        for (BlockEntity blockEntity : EntityCache.blockEntities()) {
             if (playerPos.getSquaredDistance(blockEntity.getPos()) > limit) {
                 continue;
             }

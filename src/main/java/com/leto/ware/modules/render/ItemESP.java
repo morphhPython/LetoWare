@@ -8,13 +8,11 @@ import com.leto.ware.render.Render2D;
 import com.leto.ware.setting.BoolSetting;
 import com.leto.ware.setting.NumberSetting;
 import com.leto.ware.theme.Palette;
+import com.leto.ware.util.EntityCache;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 
 /** Screen-space item boxes with name, count and distance. */
 public class ItemESP extends Module {
@@ -34,11 +32,21 @@ public class ItemESP extends Module {
 
     @Override
     public void onRender2D(DrawContext ctx, float tickDelta) {
-        if (!inGame()) {
+        if (!inGame() || mc.player == null) {
             return;
         }
         Palette palette = LetoWare.get().themes().current();
-        for (ItemEntity item : collect()) {
+        double limitSq = range.value() * range.value();
+        float s = scale.floatValue();
+        int fillColor = (palette.accent() & 0x00FFFFFF) | ((int) (fillAlpha.value() / 100f * 255) << 24);
+        int color = palette.accent();
+        for (Entity entity : EntityCache.entities()) {
+            if (!(entity instanceof ItemEntity item) || item.squaredDistanceTo(mc.player) > limitSq) {
+                continue;
+            }
+            if (onlyValuable.value() && !valuable(item.getStack())) {
+                continue;
+            }
             Projection.Rect rect = Projection.bounds(item.getBoundingBox());
             if (!rect.valid()) {
                 rect = Projection.approx(item.getBoundingBox(), 0.5f, 0.5f);
@@ -46,11 +54,8 @@ public class ItemESP extends Module {
             if (!rect.valid()) {
                 continue;
             }
-            int color = palette.accent();
             if (boxes.value()) {
-                int a = (int) (fillAlpha.value() / 100f * 255);
-                Render2D.rect(ctx, rect.x1(), rect.y1(), rect.width(), rect.height(),
-                        (color & 0x00FFFFFF) | (a << 24));
+                Render2D.rect(ctx, rect.x1(), rect.y1(), rect.width(), rect.height(), fillColor);
                 Render2D.rect(ctx, rect.x1(), rect.y1(), rect.width(), 1f, color);
                 Render2D.rect(ctx, rect.x1(), rect.y2() - 1f, rect.width(), 1f, color);
                 Render2D.rect(ctx, rect.x1(), rect.y1(), 1f, rect.height(), color);
@@ -58,38 +63,19 @@ public class ItemESP extends Module {
             }
             if (labels.value()) {
                 ItemStack stack = item.getStack();
-                String text = stack.getName().getString();
+                StringBuilder text = new StringBuilder(stack.getName().getString());
                 if (stack.getCount() > 1) {
-                    text += " x" + stack.getCount();
+                    text.append(" x").append(stack.getCount());
                 }
-                if (distance.value() && mc.player != null) {
-                    text += String.format("  %.0fm", mc.player.distanceTo(item));
+                if (distance.value()) {
+                    text.append("  ").append((int) Math.round(Math.sqrt(item.squaredDistanceTo(mc.player)))).append('m');
                 }
-                Render2D.textScaledShadow(ctx, text, rect.centerX() - Render2D.textWidth(text) * scale.floatValue() / 2f,
-                        rect.y1() - 11 * scale.floatValue(), scale.floatValue(), color);
+                String label = text.toString();
+                Render2D.textScaledShadow(ctx, label,
+                        rect.centerX() - Render2D.textWidth(label) * s / 2f,
+                        rect.y1() - 11 * s, s, color);
             }
         }
-    }
-
-    private List<ItemEntity> collect() {
-        List<ItemEntity> out = new ArrayList<>();
-        if (mc.world == null || mc.player == null) {
-            return out;
-        }
-        for (net.minecraft.entity.Entity entity : mc.world.getEntities()) {
-            if (!(entity instanceof ItemEntity item)) {
-                continue;
-            }
-            if (mc.player.distanceTo(item) > range.value()) {
-                continue;
-            }
-            if (onlyValuable.value() && !valuable(item.getStack())) {
-                continue;
-            }
-            out.add(item);
-        }
-        out.sort(Comparator.comparingDouble((ItemEntity e) -> mc.player.squaredDistanceTo(e)).reversed());
-        return out;
     }
 
     private boolean valuable(ItemStack stack) {

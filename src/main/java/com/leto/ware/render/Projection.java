@@ -2,6 +2,8 @@ package com.leto.ware.render;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
@@ -10,11 +12,11 @@ import org.joml.Vector4f;
 /**
  * World -> screen projection used by every 2D ESP label, box and tracer.
  *
- * The previous version mixed the yaw/pitch rotation order and dropped the sign
- * on the pitch term, which put entities behind the camera in front of it - that
- * is why nametags flew across the screen and boxes did not line up. This version
- * builds the three camera basis vectors explicitly from the camera's own yaw and
- * pitch and dots the offset against them, so "behind" is unambiguous.
+ * <p>Camera basis vectors, FOV and viewport are resolved once per frame in
+ * {@link #beginFrame(Camera)} instead of per projected point. {@link #bounds}
+ * walks the eight corners through primitive locals and never allocates a Vec3d
+ * or Screen per corner - the old version built nine objects per entity box per
+ * frame, which showed up as GC churn with a crowded render list.
  */
 public final class Projection {
 
@@ -42,18 +44,23 @@ public final class Projection {
     }
 
     private static final float NEAR = 0.08f;
+    private static final Rect INVALID = new Rect(0, 0, 0, 0, false, 0);
 
-    /**
-     * FOV the renderer is actually using this frame.
-     *
-     * {@code options.getFov()} is only the slider value: sprinting, speed
-     * potions, flying, drawing a bow and water all multiply it. Projecting with
-     * the slider value made every off-centre box drift outward, worst while
-     * sprinting, and only lined up when the crosshair sat on the entity. The
-     * value is captured from the projection matrix build, which is the number
-     * the frame is actually rendered with.
-     */
     private static float frameFov = -1f;
+
+    // Frame-local basis, rebuilt once per frame.
+    private static boolean ready;
+    private static double camX, camY, camZ;
+    private static double fx, fy, fz;
+    private static double rx, rz;
+    private static double ux, uy, uz;
+    private static double scaleX, scaleY;
+    private static float screenW, screenH;
+    private static double fovHalfTan;
+
+    // Scratch outputs of project(); avoids a Screen allocation per corner.
+    private static float lastX, lastY, lastDepth;
+    private static boolean lastVisible;
 
     private Projection() {
     }
@@ -62,31 +69,17 @@ public final class Projection {
         frameFov = fov;
     }
 
-    private static double fovDegrees() {
-        if (frameFov > 1f) {
-            return frameFov;
-        }
-        return MinecraftClient.getInstance().options.getFov().getValue();
-    }
-
-    /** Camera-space box moved to the interpolated render position. */
-    public static net.minecraft.util.math.Box lerpedBox(net.minecraft.entity.Entity entity, float tickDelta) {
-        net.minecraft.util.math.Box box = entity.getBoundingBox();
-        net.minecraft.util.math.Vec3d lerp = entity.getLerpedPos(tickDelta).subtract(entity.getEntityPos());
-        return box.offset(lerp.x, lerp.y, lerp.z);
-    }
-
-    public static Screen of(Vec3d world) {
+    /** Rebuilds the camera basis for one frame. Cheap - called once per pass. */
+    public static void beginFrame(Camera camera) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        Camera camera = mc.gameRenderer.getCamera();
-        if (camera == null) {
-            return new Screen(0, 0, false, 0);
+        if (mc == null || camera == null) {
+            ready = false;
+            return;
         }
         Vec3d cam = camera.getCameraPos();
-
-        double dx = world.x - cam.x;
-        double dy = world.y - cam.y;
-        double dz = world.z - cam.z;
+        camX = cam.x;
+        camY = cam.y;
+        camZ = cam.z;
 
         float yaw = (float) Math.toRadians(camera.getYaw());
         float pitch = (float) Math.toRadians(camera.getPitch());
@@ -96,51 +89,106 @@ public final class Projection {
         float sinPitch = MathHelper.sin(pitch);
 
         // Vanilla axes: yaw 0 looks toward +Z, positive pitch looks down.
-        double fx = -sinYaw * cosPitch;
-        double fy = -sinPitch;
-        double fz = cosYaw * cosPitch;
+        fx = -sinYaw * cosPitch;
+        fy = -sinPitch;
+        fz = cosYaw * cosPitch;
+        rx = -cosYaw;
+        rz = -sinYaw;
+        ux = -sinYaw * sinPitch;
+        uy = cosPitch;
+        uz = cosYaw * sinPitch;
 
-        double rx = -cosYaw;
-        double rz = -sinYaw;
+        double fov = Math.toRadians(fovDegrees());
+        fovHalfTan = Math.tan(fov / 2.0);
+        int fbW = Math.max(1, mc.getWindow().getFramebufferWidth());
+        int fbH = Math.max(1, mc.getWindow().getFramebufferHeight());
+        double aspect = (double) fbW / fbH;
+        screenW = mc.getWindow().getScaledWidth();
+        screenH = mc.getWindow().getScaledHeight();
+        double xStretch = com.leto.ware.modules.render.AspectRatio.xScale();
+        // screen = center + (component / (forward * halfTan * aspect)) * (screenW/2)
+        scaleX = (0.5 * screenW / (fovHalfTan * aspect)) * xStretch;
+        scaleY = 0.5 * screenH / fovHalfTan;
+        ready = true;
+    }
 
-        double ux = -sinYaw * sinPitch;
-        double uy = cosPitch;
-        double uz = cosYaw * sinPitch;
+    /** HUD pass entry point: resolves the current camera once. */
+    public static void beginHudFrame() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc != null && mc.gameRenderer != null && mc.gameRenderer.getCamera() != null) {
+            beginFrame(mc.gameRenderer.getCamera());
+        }
+    }
 
+    private static float fovDegrees() {
+        if (frameFov > 1f) {
+            return frameFov;
+        }
+        return MinecraftClient.getInstance().options.getFov().getValue();
+    }
+
+    private static void ensure() {
+        if (!ready) {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc != null && mc.gameRenderer != null && mc.gameRenderer.getCamera() != null) {
+                beginFrame(mc.gameRenderer.getCamera());
+            }
+        }
+    }
+
+    /** Projects one world point into {@link #lastX}/{@link #lastY}. */
+    private static void projectRaw(double x, double y, double z) {
+        double dx = x - camX;
+        double dy = y - camY;
+        double dz = z - camZ;
         double forward = dx * fx + dy * fy + dz * fz;
+        lastDepth = (float) forward;
         if (forward <= NEAR) {
-            return new Screen(0, 0, false, (float) forward);
+            lastVisible = false;
+            return;
         }
         double right = dx * rx + dz * rz;
         double up = dx * ux + dy * uy + dz * uz;
+        lastX = (float) (screenW * 0.5 + right / forward * scaleX);
+        lastY = (float) (screenH * 0.5 - up / forward * scaleY);
+        lastVisible = true;
+    }
 
-        double fov = Math.toRadians(fovDegrees());
-        double halfHeight = Math.tan(fov / 2.0);
-        double aspect = (double) mc.getWindow().getFramebufferWidth() / Math.max(1, mc.getWindow().getFramebufferHeight());
+    /** Camera-space box moved to the interpolated render position. */
+    public static Box lerpedBox(Entity entity, float tickDelta) {
+        Box box = entity.getBoundingBox();
+        Vec3d lerp = entity.getLerpedPos(tickDelta).subtract(entity.getEntityPos());
+        return box.offset(lerp.x, lerp.y, lerp.z);
+    }
 
-        double ndcX = right / (forward * halfHeight * aspect);
-        double ndcY = up / (forward * halfHeight);
-        // Matches the projection stretch: without it the boxes would drift off
-        // their entities as soon as a non-native aspect is selected.
-        ndcX *= com.leto.ware.modules.render.AspectRatio.xScale();
+    public static Screen of(Vec3d world) {
+        ensure();
+        if (!ready) {
+            return new Screen(0, 0, false, 0);
+        }
+        projectRaw(world.x, world.y, world.z);
+        return new Screen(lastX, lastY, lastVisible, lastDepth);
+    }
 
-        float width = mc.getWindow().getScaledWidth();
-        float height = mc.getWindow().getScaledHeight();
-
-        float screenX = (float) ((ndcX * 0.5 + 0.5) * width);
-        float screenY = (float) ((0.5 - ndcY * 0.5) * height);
-
-        return new Screen(screenX, screenY, true, (float) forward);
+    public static Screen of(double x, double y, double z) {
+        ensure();
+        if (!ready) {
+            return new Screen(0, 0, false, 0);
+        }
+        projectRaw(x, y, z);
+        return new Screen(lastX, lastY, lastVisible, lastDepth);
     }
 
     /**
      * Projects all eight corners of a box and returns the screen-space hull.
-     *
-     * Corners behind the near plane are dropped rather than clamped: clamping
-     * stretches the rectangle to infinity. When every corner is behind, the box
-     * is reported invalid and the caller simply skips it.
+     * Corners behind the near plane are dropped: clamping stretches the
+     * rectangle to infinity. No per-corner allocations.
      */
-    public static Rect bounds(net.minecraft.util.math.Box box) {
+    public static Rect bounds(Box box) {
+        ensure();
+        if (!ready) {
+            return INVALID;
+        }
         float minX = Float.MAX_VALUE;
         float minY = Float.MAX_VALUE;
         float maxX = -Float.MAX_VALUE;
@@ -152,45 +200,56 @@ public final class Projection {
             double x = (i & 1) == 0 ? box.minX : box.maxX;
             double y = (i & 2) == 0 ? box.minY : box.maxY;
             double z = (i & 4) == 0 ? box.minZ : box.maxZ;
-            Screen s = of(new Vec3d(x, y, z));
-            if (!s.visible()) {
+            projectRaw(x, y, z);
+            if (!lastVisible) {
                 continue;
             }
             any = true;
-            minX = Math.min(minX, s.x());
-            maxX = Math.max(maxX, s.x());
-            minY = Math.min(minY, s.y());
-            maxY = Math.max(maxY, s.y());
-            nearest = Math.min(nearest, s.depth());
+            if (lastX < minX) {
+                minX = lastX;
+            }
+            if (lastX > maxX) {
+                maxX = lastX;
+            }
+            if (lastY < minY) {
+                minY = lastY;
+            }
+            if (lastY > maxY) {
+                maxY = lastY;
+            }
+            if (lastDepth < nearest) {
+                nearest = lastDepth;
+            }
         }
 
         if (!any || maxX - minX > 6000 || maxY - minY > 6000) {
-            return new Rect(0, 0, 0, 0, false, 0);
+            return INVALID;
         }
         return new Rect(minX, minY, maxX, maxY, true, nearest);
     }
 
     /**
      * Fallback rectangle for a box the camera is standing in (some corners
-     * behind the near plane). Size is derived from distance instead of the
-     * corners so the overlay stays sane when the player is inside the box.
+     * behind the near plane).
      */
-    public static Rect approx(net.minecraft.util.math.Box box, float worldHeight, float worldWidth) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        Vec3d center = box.getCenter();
-        Screen s = of(center);
-        if (!s.visible()) {
-            return new Rect(0, 0, 0, 0, false, 0);
+    public static Rect approx(Box box, float worldHeight, float worldWidth) {
+        ensure();
+        if (!ready) {
+            return INVALID;
         }
-        double fov = Math.toRadians(mc.options.getFov().getValue());
-        double halfHeight = Math.tan(fov / 2.0);
-        double pxPerBlock = mc.getWindow().getScaledHeight() / (2.0 * halfHeight * Math.max(NEAR, s.depth()));
-
+        double cx = (box.minX + box.maxX) * 0.5;
+        double cy = (box.minY + box.maxY) * 0.5;
+        double cz = (box.minZ + box.maxZ) * 0.5;
+        projectRaw(cx, cy, cz);
+        if (!lastVisible) {
+            return INVALID;
+        }
+        double pxPerBlock = screenH / (2.0 * fovHalfTan * Math.max(NEAR, lastDepth));
         float halfW = (float) (worldWidth * 0.5 * pxPerBlock
                 * com.leto.ware.modules.render.AspectRatio.xScale());
         float h = (float) (worldHeight * pxPerBlock);
-        float cy = s.y() + (float) (worldHeight * 0.5 * pxPerBlock);
-        return new Rect(s.x() - halfW, cy - h, s.x() + halfW, cy, true, s.depth());
+        float cyScreen = lastY + (float) (worldHeight * 0.5 * pxPerBlock);
+        return new Rect(lastX - halfW, cyScreen - h, lastX + halfW, cyScreen, true, lastDepth);
     }
 
     /** Manual matrix variant kept for sky/entity-space overlays. */

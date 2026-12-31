@@ -37,19 +37,17 @@ public final class Render2D {
     }
 
     /**
-     * Rounded rectangle. Each pixel row inside the corner radius gets its own
-     * horizontal span, which is how the radius stays crisp without AA.
+     * Rounded rectangle.
+     *
+     * <p>Only the corner rows need per-row spans; the straight middle of the
+     * rect is a single fill. Corner insets are cached per radius so the
+     * sqrt pass runs once per radius instead of once per row per panel per
+     * frame.
      */
     public static void rounded(DrawContext ctx, float x, float y, float w, float h, int radius, int color) {
         if (w <= 0 || h <= 0 || (color >>> 24) == 0) {
             return;
         }
-        int r = Math.max(0, Math.min(radius, (int) Math.min(w / 2f, h / 2f)));
-        if (r == 0) {
-            rect(ctx, x, y, w, h, color);
-            return;
-        }
-
         int x1 = Math.round(x);
         int y1 = Math.round(y);
         int x2 = Math.round(x + w);
@@ -59,25 +57,74 @@ public final class Render2D {
         if (width <= 0 || height <= 0) {
             return;
         }
-
-        for (int row = 0; row < height; row++) {
-            int inset;
-            if (row < r) {
-                inset = r - cornerInset(r, row);
-            } else if (row >= height - r) {
-                inset = r - cornerInset(r, height - 1 - row);
-            } else {
-                inset = 0;
-            }
+        int r = Math.max(0, Math.min(radius, Math.min(width, height) / 2));
+        if (r == 0) {
+            ctx.fill(x1, y1, x2, y2, color);
+            return;
+        }
+        int[] profile = cornerProfile(r);
+        int curve = Math.min(r, height / 2);
+        for (int row = 0; row < curve; row++) {
+            int inset = profile[row];
             ctx.fill(x1 + inset, y1 + row, x2 - inset, y1 + row + 1, color);
+            ctx.fill(x1 + inset, y2 - 1 - row, x2 - inset, y2 - row, color);
+        }
+        if (height > curve * 2) {
+            ctx.fill(x1, y1 + curve, x2, y2 - curve, color);
         }
     }
 
-    /** Horizontal inset of the circle at the given row distance from the corner. */
-    private static int cornerInset(int radius, int row) {
-        double dy = radius - row - 0.5;
-        double dx = Math.sqrt(Math.max(0.0, radius * radius - dy * dy));
-        return (int) Math.round(radius - dx);
+    /** Inset per row for a quarter-circle corner of the given radius. */
+    private static final int[][] CORNER_PROFILES = new int[129][];
+
+    private static int[] cornerProfile(int radius) {
+        if (radius < CORNER_PROFILES.length && CORNER_PROFILES[radius] != null) {
+            return CORNER_PROFILES[radius];
+        }
+        int[] profile = new int[radius];
+        for (int row = 0; row < radius; row++) {
+            double dy = radius - row - 0.5;
+            double dx = Math.sqrt(Math.max(0.0, (double) radius * radius - dy * dy));
+            profile[row] = (int) Math.round(radius - dx);
+        }
+        if (radius < CORNER_PROFILES.length) {
+            CORNER_PROFILES[radius] = profile;
+        }
+        return profile;
+    }
+
+    /**
+     * Screen-space segment. Walks the major axis and fills one thin span per
+     * pixel column/row instead of stamping a square per sample.
+     */
+    public static void line(DrawContext ctx, float x1, float y1, float x2, float y2, float thickness, int color) {
+        if ((color >>> 24) == 0) {
+            return;
+        }
+        int t = Math.max(1, Math.round(thickness));
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+            int xa = Math.round(Math.min(x1, x2));
+            int xb = Math.round(Math.max(x1, x2));
+            int span = Math.min(2048, Math.max(1, xb - xa + 1));
+            for (int i = 0; i < span; i++) {
+                float f = span == 1 ? 0f : i / (float) (span - 1);
+                int x = Math.round(x1 + dx * f);
+                int y = Math.round(y1 + dy * f - t * 0.5f);
+                ctx.fill(x, y, x + 1, y + t, color);
+            }
+        } else {
+            int ya = Math.round(Math.min(y1, y2));
+            int yb = Math.round(Math.max(y1, y2));
+            int span = Math.min(2048, Math.max(1, yb - ya + 1));
+            for (int i = 0; i < span; i++) {
+                float f = span == 1 ? 0f : i / (float) (span - 1);
+                int x = Math.round(x1 + dx * f - t * 0.5f);
+                int y = Math.round(y1 + dy * f);
+                ctx.fill(x, y, x + t, y + 1, color);
+            }
+        }
     }
 
     public static void outline(DrawContext ctx, float x, float y, float w, float h, int radius, int color) {
@@ -112,11 +159,25 @@ public final class Render2D {
 
     /** Horizontal gradient: DrawContext only ships the vertical one, so slice it. */
     public static void gradientH(DrawContext ctx, float x, float y, float w, float h, int left, int right) {
-        int slices = Math.max(1, Math.min(48, Math.round(w / 3f)));
-        float sliceW = w / slices;
-        for (int i = 0; i < slices; i++) {
+        int x1 = Math.round(x);
+        int y1 = Math.round(y);
+        int x2 = Math.round(x + w);
+        int y2 = Math.round(y + h);
+        int span = x2 - x1;
+        if (span <= 0 || y2 <= y1) {
+            return;
+        }
+        int slices = Math.max(1, Math.min(32, span / 2));
+        int sliceW = Math.max(1, span / slices);
+        int cursor = x1;
+        for (int i = 0; i < slices && cursor < x2; i++) {
+            int next = Math.min(x2, cursor + sliceW);
+            if (i == slices - 1) {
+                next = x2;
+            }
             int color = lerpColor(left, right, (i + 0.5f) / slices);
-            rect(ctx, x + i * sliceW, y, sliceW + 0.5f, h, color);
+            ctx.fill(cursor, y1, next, y2, color);
+            cursor = next;
         }
     }
 
@@ -156,7 +217,6 @@ public final class Render2D {
         if (w <= 0 || h <= 0 || (color >>> 24) == 0) {
             return;
         }
-        int r = Math.max(0, Math.min(radius, (int) Math.min(w / 2f, h / 2f)));
         int x1 = Math.round(x);
         int y1 = Math.round(y);
         int x2 = Math.round(x + w);
@@ -166,26 +226,28 @@ public final class Render2D {
         if (width <= 0 || height <= 0) {
             return;
         }
-        int spans = r == 0 ? 1 : r;
-        for (int row = 0; row < height; row++) {
-            int inset;
-            if (row < r) {
-                inset = r - cornerInset(r, row);
-            } else if (row >= height - r) {
-                inset = r - cornerInset(r, height - 1 - row);
-            } else {
-                inset = 0;
+        int r = Math.max(0, Math.min(radius, Math.min(width, height) / 2));
+        if (r == 0) {
+            ctx.fill(x1, y1, x2, y1 + 1, color);
+            ctx.fill(x1, y2 - 1, x2, y2, color);
+            if (height > 2) {
+                ctx.fill(x1, y1 + 1, x1 + 1, y2 - 1, color);
+                ctx.fill(x2 - 1, y1 + 1, x2, y2 - 1, color);
             }
-            int left = x1 + inset;
-            int right = x2 - inset;
-            if (row < spans) {
-                ctx.fill(left, y1 + row, right, y1 + row + 1, color);
-            } else if (row >= height - spans) {
-                ctx.fill(left, y1 + row, right, y1 + row + 1, color);
-            } else {
-                ctx.fill(left, y1 + row, left + 1, y1 + row + 1, color);
-                ctx.fill(right - 1, y1 + row, right, y1 + row + 1, color);
-            }
+            return;
+        }
+        int[] profile = cornerProfile(r);
+        int curve = Math.min(r, height / 2);
+        // Curved top and bottom rows need their own spans; the vertical sides
+        // between them are two straight strips.
+        for (int row = 0; row < curve && row < r; row++) {
+            int inset = profile[row];
+            ctx.fill(x1 + inset, y1 + row, x2 - inset, y1 + row + 1, color);
+            ctx.fill(x1 + inset, y2 - 1 - row, x2 - inset, y2 - row, color);
+        }
+        if (height > curve * 2) {
+            ctx.fill(x1, y1 + curve, x1 + 1, y2 - curve, color);
+            ctx.fill(x2 - 1, y1 + curve, x2, y2 - curve, color);
         }
     }
 

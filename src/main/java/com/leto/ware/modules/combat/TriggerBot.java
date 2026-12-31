@@ -10,6 +10,7 @@ import com.leto.ware.setting.BoolSetting;
 import com.leto.ware.setting.EnumSetting;
 import com.leto.ware.setting.MultiSetting;
 import com.leto.ware.setting.NumberSetting;
+import com.leto.ware.util.EntityCache;
 import com.leto.ware.util.Friends;
 import com.leto.ware.util.Packets;
 import com.leto.ware.util.PlayerUtil;
@@ -21,28 +22,18 @@ import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
 import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
 
 /**
- * Attacks whatever the crosshair is on.
+ * Attacks the entity under the crosshair (or the nearest one on the crosshair
+ * ray when the tick missed it).
  *
- * <p>Two rulesets, because they are not the same game:
- *
- * <ul>
- *   <li>{@code 1.8} - no attack cooldown exists. Damage is flat, so the only
- *   limit is click cadence; CPS is the setting that matters and the cooldown
- *   gate is the plugin floor from the profile.</li>
- *   <li>{@code 1.9+} - the cooldown is the damage. Swinging at 0.3 charge deals
- *   nothing, so every hit waits for the configured charge before the swing goes
- *   out.</li>
- * </ul>
- *
- * <p>Cadence still comes from {@link Clicker} so the interval histogram stays
- * human, and the profile still caps CPS on servers that police it.
- *
- * <p>Everything the server measures is measured here the same way: the reach is
- * eye-to-hitbox against the <em>unexpanded</em> box (so HitBox cannot push a hit
- * out of range), the look check uses that same box, and an active use-item
- * interaction is released before the swing so the interaction order is legal.
+ * <p>Ports the mcgui TriggerBot settings: attack mode, target mode, hit
+ * conditions, weapon-only gate, reach, through-entities, custom cooldown
+ * percentage, TPS sync, combo lunge, and the release/re-press state machine.
+ * The original LetoWare 1.8/1.9 cadence, Clicker, profile caps, friends/NPC
+ * filters and critical packet path stay underneath.
  */
 public class TriggerBot extends Module {
 
@@ -63,6 +54,55 @@ public class TriggerBot extends Module {
         }
     }
 
+    public enum AttackMode {
+        Normal("Обычный");
+
+        private final String label;
+
+        AttackMode(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    public enum TargetMode {
+        Invisible("Невидимых"),
+        PlayersOnly("Только игроки");
+
+        private final String label;
+
+        TargetMode(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    public enum HitCondition {
+        CritsOnly("Только криты"),
+        ThroughGrass("Через траву");
+
+        private final String label;
+
+        HitCondition(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    private static final int RELEASE_TICKS = 10;
+
     private final EnumSetting<Mode> mode = mode("Mode",
             "1.8 = no attack cooldown, CPS only. 1.9+ = wait for the sword charge.", Mode.V1_9);
 
@@ -71,7 +111,6 @@ public class TriggerBot extends Module {
 
     private final NumberSetting cps = number("CPS", "Clicks per second (1.8 mode).", 12, 1, 20, 0.5);
     private final NumberSetting range = number("Range", "Maximum attack range.", 4.0, 2.0, 6.0, 0.05);
-
     private final NumberSetting chargeMin = number("Charge", "1.9 mode: minimum attack cooldown to swing.", 0.93, 0.5, 1.0, 0.01);
 
     private final NumberSetting reactionMin = number("Reaction min", "Delay before the first hit, ms.", 120, 0, 500, 5, "ms");
@@ -89,11 +128,38 @@ public class TriggerBot extends Module {
     private final BoolSetting releaseUse = bool("Release use", "Stop using an item before the swing.", true);
     private final BoolSetting swing = bool("Swing", "Client-side swing animation.", true);
 
+    // ---- mcgui TriggerBot settings -----------------------------------------
+    private final EnumSetting<AttackMode> attackMode = mode("Attack mode", "mcgui attack_mode.", AttackMode.Normal);
+    private final EnumSetting<TargetMode> targetMode = mode("Target mode", "mcgui target_mode.", TargetMode.Invisible);
+    private final EnumSetting<HitCondition> hitConditions = mode("Hit conditions", "mcgui hit_conditions.", HitCondition.ThroughGrass);
+    private final NumberSetting reach = number("Reach", "mcgui reach cap, blocks.", 3.0, 1.0, 6.0, 0.05, "m");
+    private final BoolSetting throughEntities = bool("Through entities", "Allow hitting a target behind another entity.", false);
+    private final BoolSetting customCooldown = bool("Custom cooldown", "Use custom_cooldown_percent instead of the full charge bar.", false);
+    private final NumberSetting customCooldownPercent = number("Cooldown percent", "Fraction of the attack cooldown required.", 100.0, 0.0, 100.0, 1.0, "%");
+    private final BoolSetting tpsSync = bool("TPS sync", "Scale cadence and charge by the measured server TPS.", false);
+    private final BoolSetting comboLunge = bool("Combo lunge", "Jump-lunge into the hit for a critical chain.", false);
+
     private final Clicker clicker = new Clicker();
     private final Timer reaction = new Timer();
 
     private Entity lastTarget;
+    private Entity lockedTarget;
+    private Entity pendingTarget;
     private boolean resprint;
+    private int attackCooldown;
+    private int releaseTimer;
+    private int rePressDelay;
+    private int idleTicks;
+    private boolean comboActive;
+    private int lastFallTick = -1;
+    private double lastFallY;
+    private boolean fallStateValid;
+    private boolean fallStateFlag;
+    private long lastWorldTime = Long.MIN_VALUE;
+    private int tpsClientTicks;
+    private int tpsServerTicks;
+    private double measuredTps = 20.0;
+    private String status = "";
 
     public TriggerBot() {
         super("TriggerBot", "Attacks whatever the crosshair is on.", Category.COMBAT);
@@ -102,6 +168,7 @@ public class TriggerBot extends Module {
         cooldownGate.visibleIf(() -> mode.is(Mode.V1_8));
         chargeMin.visibleIf(() -> mode.is(Mode.V1_9));
         crits.visibleIf(() -> mode.is(Mode.V1_9));
+        customCooldownPercent.visibleIf(customCooldown::value);
     }
 
     private ServerProfile server() {
@@ -110,10 +177,33 @@ public class TriggerBot extends Module {
     }
 
     @Override
+    public void onEnable() {
+        attackCooldown = 0;
+        releaseTimer = 0;
+        rePressDelay = 0;
+        idleTicks = 0;
+        comboActive = false;
+        pendingTarget = null;
+        lockedTarget = null;
+        lastFallTick = -1;
+        lastFallY = 0.0;
+        fallStateValid = false;
+        fallStateFlag = false;
+        status = "";
+    }
+
+    @Override
     public void onDisable() {
         clicker.reset();
         lastTarget = null;
+        lockedTarget = null;
+        pendingTarget = null;
         resprint = false;
+        attackCooldown = 0;
+        releaseTimer = 0;
+        rePressDelay = 0;
+        comboActive = false;
+        status = "";
     }
 
     @Override
@@ -126,11 +216,32 @@ public class TriggerBot extends Module {
         if (!inGame()) {
             return;
         }
+        updateTps();
+        updateFallState();
+
+        if (attackCooldown > 0) {
+            attackCooldown--;
+        }
+        if (releaseTimer > 0) {
+            releaseTimer--;
+            if (releaseTimer == 0) {
+                rePressDelay = RELEASE_TICKS;
+            }
+        }
+        if (rePressDelay > 0) {
+            rePressDelay--;
+        }
+
         if (pauseOnScreen.value() && mc.currentScreen != null) {
+            status = "a screen is open";
             return;
         }
         if (onlyWeapon.value() && !PlayerUtil.isHoldingWeapon()) {
+            status = "no weapon in hand";
             return;
+        }
+        if (mc.player.isUsingItem() && releaseUse.value() && mc.interactionManager != null) {
+            mc.interactionManager.stopUsingItem(mc.player);
         }
 
         // Sprint comes back on the tick after a stop-sprint hit.
@@ -139,25 +250,42 @@ public class TriggerBot extends Module {
             mc.player.setSprinting(true);
         }
 
-        Entity entity = mc.crosshairTarget instanceof EntityHitResult result ? result.getEntity() : null;
+        ServerProfile server = server();
+        double cap = Math.min(Math.min(range.value(), reach.value()), server.reach());
+        LivingEntity living = findTarget(cap);
+        Entity entity = living;
+
         if (entity != lastTarget) {
             lastTarget = entity;
             reaction.reset();
             if (entity == null) {
+                lockedTarget = null;
+                pendingTarget = null;
+                status = "no target";
                 return;
             }
         }
-        if (!(entity instanceof LivingEntity living) || !allowed(living)) {
+        if (!(entity instanceof LivingEntity)) {
             return;
         }
-
-        ServerProfile server = server();
-        double cap = Math.min(range.value(), server.reach());
+        if (!allowed(living)) {
+            status = "invalid target";
+            return;
+        }
         if (!Reach.inReach(living, cap)) {
+            status = "out of reach";
             return;
         }
         if (!Reach.angleHits(mc.player.getEyePos(), mc.player.getYaw(), mc.player.getPitch(),
                 Reach.serverBox(living))) {
+            status = "off angle";
+            return;
+        }
+
+        idleTicks++;
+
+        if (!hitConditionsAllow(living)) {
+            status = "waiting for crit";
             return;
         }
 
@@ -170,28 +298,48 @@ public class TriggerBot extends Module {
 
         float charge = mc.player.getAttackCooldownProgress(0.5f);
         boolean modern = mode.is(Mode.V1_9);
+        double requiredCharge = chargeMin.value();
+        if (customCooldown.value()) {
+            requiredCharge = Math.min(1.0, requiredCharge * (customCooldownPercent.value() / 100.0));
+        }
+        if (tpsSync.value()) {
+            double tpsScale = Math.max(0.5, Math.min(1.0, measuredTps / 20.0));
+            requiredCharge = Math.min(1.0, requiredCharge / tpsScale);
+        }
 
-        // 1.9: the swing is worthless before the bar fills, so there is nothing
-        // to schedule - hold the click until the charge is there.
-        if (modern && charge < chargeMin.value()) {
+        // 1.9: the swing is worthless before the bar fills.
+        if (modern && charge < requiredCharge) {
+            status = "charging";
             return;
         }
 
         long now = System.currentTimeMillis();
         if (!modern) {
+            double effectiveCps = Math.min(cps.value(), server.cpsMax());
+            if (tpsSync.value()) {
+                effectiveCps *= Math.max(0.5, Math.min(1.0, measuredTps / 20.0));
+            }
             if (!clicker.ready(now)) {
                 return;
             }
             if (cooldownGate.value() && !clicker.cooldownAllows(charge, server)) {
                 return;
             }
+            // Combo lunge: hop into the hit when grounded, swing on the way up.
+            if (comboLunge.value() && mc.player.isOnGround() && attackCooldown == 0) {
+                startComboLunge(living);
+                return;
+            }
+        } else if (attackCooldown > 0) {
+            return;
+        } else if (comboLunge.value() && mc.player.isOnGround() && charge >= requiredCharge * 0.9) {
+            startComboLunge(living);
+            return;
         }
 
         boolean crit = modern && crits.value();
-
-        if (releaseUse.value() && mc.player.isUsingItem() && mc.interactionManager != null) {
-            mc.interactionManager.stopUsingItem(mc.player);
-        }
+        lockedTarget = living;
+        status = "attacking";
 
         if (sprintReset.value() && server.sprintReset() && mc.player.isSprinting()
                 && (crit || !server.keepSprint())) {
@@ -204,13 +352,156 @@ public class TriggerBot extends Module {
             Criticals.force(living);
         }
         CombatUtil.attack(living, swing.value());
+        idleTicks = 0;
 
-        // One click per charge in 1.9 - the interval is the cooldown itself, and
-        // scheduling another one would only be a second swing at the same charge.
-        if (!modern) {
+        if (modern) {
+            attackCooldown = Math.max(1, (int) Math.round(10));
+            releaseTimer = RELEASE_TICKS;
+        } else {
             clicker.click(now, Math.min(cps.value(), server.cpsMax()),
                     Math.min(cps.value(), server.cpsMax()), server);
         }
+    }
+
+    private void updateTps() {
+        if (mc.world == null) {
+            return;
+        }
+        long time = mc.world.getTime();
+        if (lastWorldTime == Long.MIN_VALUE) {
+            lastWorldTime = time;
+            return;
+        }
+        tpsClientTicks++;
+        if (time != lastWorldTime) {
+            tpsServerTicks++;
+            lastWorldTime = time;
+        }
+        if (tpsClientTicks >= 20) {
+            measuredTps = 20.0 * tpsServerTicks / tpsClientTicks;
+            tpsClientTicks = 0;
+            tpsServerTicks = 0;
+        }
+    }
+
+    private void updateFallState() {
+        int tick = mc.player.age;
+        if (!fallStateValid || lastFallTick != tick - 1) {
+            fallStateFlag = false;
+        } else {
+            fallStateFlag = lastFallY > mc.player.getY();
+        }
+        lastFallTick = tick;
+        lastFallY = mc.player.getY();
+        fallStateValid = true;
+    }
+
+    private boolean hitConditionsAllow(LivingEntity target) {
+        if (hitConditions.get() == HitCondition.CritsOnly) {
+            if (crits.value() && mode.is(Mode.V1_9)) {
+                return true;
+            }
+            return PlayerUtil.isCritPossible() || fallStateFlag;
+        }
+        // Through grass: the target ray ignores foliage, which findTarget does
+        // by checking boxes instead of the block crosshair result.
+        return true;
+    }
+
+    private void startComboLunge(LivingEntity target) {
+        Vec3d eye = mc.player.getEyePos();
+        Vec3d delta = target.getEntityPos().subtract(mc.player.getEntityPos());
+        double horizontal = Math.hypot(delta.x, delta.z);
+        double boost = 0.18;
+        double vx = mc.player.getVelocity().x;
+        double vz = mc.player.getVelocity().z;
+        if (horizontal > 1.0E-3) {
+            vx += delta.x / horizontal * boost;
+            vz += delta.z / horizontal * boost;
+        }
+        mc.player.setVelocity(vx, 0.42, vz);
+        mc.player.setSprinting(true);
+        Packets.send(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.START_SPRINTING));
+        comboActive = true;
+        status = "combo lunge";
+        // Swing on the airborne tick so the critical condition is live.
+        attackCooldown = 0;
+        releaseTimer = 2;
+    }
+
+    /**
+     * Crosshair entity first, then nearest entity on the look ray within reach.
+     * The second pass is mcgui's findNearestHit: the crosshair target is a tick
+     * behind moving players, so the bot catches the tick the crosshair missed.
+     */
+    private LivingEntity findTarget(double cap) {
+        if (mc.crosshairTarget instanceof EntityHitResult result
+                && result.getEntity() instanceof LivingEntity crosshair
+                && allowed(crosshair) && Reach.inReach(crosshair, cap)
+                && !blockedByEntity(crosshair)) {
+            return crosshair;
+        }
+        Vec3d eye = mc.player.getEyePos();
+        float yaw = mc.player.getYaw();
+        float pitch = mc.player.getPitch();
+        LivingEntity best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (Entity entity : EntityCache.entities()) {
+            if (!(entity instanceof LivingEntity living) || !allowed(living)) {
+                continue;
+            }
+            if (!Reach.inReach(living, cap)) {
+                continue;
+            }
+            Box box = Reach.serverBox(living);
+            if (!Reach.angleHits(eye, yaw, pitch, box)) {
+                continue;
+            }
+            if (blockedByEntity(living)) {
+                continue;
+            }
+            Vec3d point = box.getCenter();
+            float[] angles = com.leto.ware.util.Rotations.toVec(eye, point);
+            float angle = com.leto.ware.util.Rotations.fov(yaw, pitch, angles);
+            double score = angle + mc.player.distanceTo(living) * 0.25;
+            if (stickyMatch(living)) {
+                score -= 8.0;
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = living;
+            }
+        }
+        return best;
+    }
+
+    private boolean stickyMatch(LivingEntity living) {
+        return living == lockedTarget;
+    }
+
+    /** Another living entity on the segment before the target, unless throughEntities is on. */
+    private boolean blockedByEntity(LivingEntity target) {
+        if (throughEntities.value()) {
+            return false;
+        }
+        Vec3d eye = mc.player.getEyePos();
+        Vec3d end = target.getBoundingBox().getCenter();
+        Vec3d dir = end.subtract(eye);
+        double length = dir.length();
+        if (length < 0.5) {
+            return false;
+        }
+        for (Entity entity : EntityCache.entities()) {
+            if (entity == target || !(entity instanceof LivingEntity other) || !other.isAlive()) {
+                continue;
+            }
+            Box box = other.getBoundingBox().expand(0.05);
+            var hit = box.raycast(eye, end);
+            if (hit.isPresent() && eye.distanceTo(hit.get()) < length - 0.15) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -222,7 +513,9 @@ public class TriggerBot extends Module {
         if (!living.isAlive() || living.getHealth() <= 0) {
             return false;
         }
-        if (living.isInvisible() && !targets.has(Target.INVISIBLE)) {
+        boolean invisibleMode = targetMode.get() == TargetMode.Invisible;
+        boolean playersOnly = targetMode.get() == TargetMode.PlayersOnly;
+        if (living.isInvisible() && !invisibleMode && !targets.has(Target.INVISIBLE)) {
             return false;
         }
         if (living instanceof PlayerEntity player) {
@@ -234,6 +527,9 @@ public class TriggerBot extends Module {
             }
             return !ignoreNpcs.value() || !CombatUtil.isNpc(living);
         }
+        if (playersOnly) {
+            return false;
+        }
         if (living instanceof Monster) {
             return targets.has(Target.MOBS);
         }
@@ -241,5 +537,41 @@ public class TriggerBot extends Module {
             return targets.has(Target.ANIMALS);
         }
         return targets.has(Target.MOBS);
+    }
+
+    public LivingEntity lockedTarget() {
+        return lockedTarget instanceof LivingEntity living ? living : null;
+    }
+
+    public String status() {
+        return status;
+    }
+
+    public boolean comboActive() {
+        return comboActive;
+    }
+
+    public int idleTicks() {
+        return idleTicks;
+    }
+
+    public int attackCooldown() {
+        return attackCooldown;
+    }
+
+    public int releaseTimer() {
+        return releaseTimer;
+    }
+
+    public int rePressDelay() {
+        return rePressDelay;
+    }
+
+    public boolean fallStateValid() {
+        return fallStateValid;
+    }
+
+    public boolean fallStateFlag() {
+        return fallStateFlag;
     }
 }

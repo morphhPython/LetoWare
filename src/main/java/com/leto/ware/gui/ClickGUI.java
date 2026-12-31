@@ -56,7 +56,7 @@ public class ClickGUI extends Screen {
             "Player", "World", "HUD", "Misc", "Exploit", "Radio"
     };
     private static final String[] SKIN_PAGES = {
-            "Knives", "Spears", "Axes", "Shields", "Bows", "Totems", "Blocks"
+            "Knives", "Spears", "Axes", "Maces", "Shields", "Bows", "Totems", "Blocks"
     };
 
     private static String lastCategory = "Combat";
@@ -1132,6 +1132,13 @@ public class ClickGUI extends Screen {
                             SkinPack.previewAxe(value), module.setting().get() == value, "no png"));
                 }
             }
+            case "Maces" -> {
+                com.leto.ware.modules.render.MaceSkin module = LetoWare.get().modules().get(com.leto.ware.modules.render.MaceSkin.class);
+                for (SkinPack.Mace value : SkinPack.Mace.values()) {
+                    out.add(new SkinOption("Maces", skinLabel(value), SkinPack.artKey(value),
+                            SkinPack.previewMace(value), module.setting().get() == value, "no png"));
+                }
+            }
             case "Shields" -> {
                 ShieldSkin module = LetoWare.get().modules().get(ShieldSkin.class);
                 for (SkinPack.Shield value : SkinPack.Shield.values()) {
@@ -1175,6 +1182,7 @@ public class ClickGUI extends Screen {
         return switch (skinPage) {
             case "Spears" -> LetoWare.get().modules().get(SpearSkin.class).setting().displayValue();
             case "Axes" -> LetoWare.get().modules().get(AxeSkin.class).setting().displayValue();
+            case "Maces" -> LetoWare.get().modules().get(com.leto.ware.modules.render.MaceSkin.class).setting().displayValue();
             case "Shields" -> LetoWare.get().modules().get(ShieldSkin.class).setting().displayValue();
             case "Bows" -> LetoWare.get().modules().get(BowSkin.class).setting().displayValue();
             case "Totems" -> LetoWare.get().modules().get(TotemSkin.class).setting().displayValue();
@@ -1195,6 +1203,12 @@ public class ClickGUI extends Screen {
                 SkinPack.Axe[] values = SkinPack.Axe.values();
                 if (index >= 0 && index < values.length) {
                     LetoWare.get().modules().get(AxeSkin.class).choose(values[index]);
+                }
+            }
+            case "Maces" -> {
+                SkinPack.Mace[] values = SkinPack.Mace.values();
+                if (index >= 0 && index < values.length) {
+                    LetoWare.get().modules().get(com.leto.ware.modules.render.MaceSkin.class).choose(values[index]);
                 }
             }
             case "Shields" -> {

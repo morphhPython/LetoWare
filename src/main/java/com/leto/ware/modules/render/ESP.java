@@ -8,6 +8,7 @@ import com.leto.ware.render.Render2D;
 import com.leto.ware.setting.BoolSetting;
 import com.leto.ware.setting.NumberSetting;
 import com.leto.ware.theme.Palette;
+import com.leto.ware.util.EntityCache;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
@@ -15,18 +16,11 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-
 /**
  * Screen-space entity boxes.
  *
- * The 3D line renderer produced green hitbox outlines that only showed where the
- * vanilla hitbox already was, and nothing at all through a wall. This version
- * projects the entity box to the screen and draws it in the 2D pass, so the box
- * is crisp at any distance, visible through terrain, and always matches the
- * label next to it.
+ * <p>Reads the shared {@link EntityCache} snapshot (already ordered farthest
+ * first) instead of scanning and sorting the world per frame.
  */
 public class ESP extends Module {
 
@@ -55,15 +49,17 @@ public class ESP extends Module {
 
     @Override
     public void onRender2D(DrawContext ctx, float tickDelta) {
-        if (!inGame()) {
+        if (!inGame() || mc.player == null) {
             return;
         }
         Palette palette = LetoWare.get().themes().current();
-        List<Entity> targets = collect();
+        double limit = range.value();
+        double limitSq = limit * limit;
 
-        for (Entity entity : targets) {
-            // Interpolated position: the tick box lags one tick behind a moving
-            // player, which read as the box trailing the model.
+        for (Entity entity : EntityCache.entities()) {
+            if (!accept(entity, limitSq)) {
+                continue;
+            }
             net.minecraft.util.math.Box worldBox = Projection.lerpedBox(entity, tickDelta);
             Projection.Rect rect = Projection.bounds(worldBox);
             if (!rect.valid()) {
@@ -85,17 +81,41 @@ public class ESP extends Module {
         }
     }
 
+    private boolean accept(Entity entity, double limitSq) {
+        if (entity == mc.player) {
+            return false;
+        }
+        if (entity.squaredDistanceTo(mc.player) > limitSq) {
+            return false;
+        }
+        if (entity.isInvisible() && !invisibles.value()) {
+            return false;
+        }
+        if (entity instanceof PlayerEntity) {
+            return players.value();
+        }
+        if (entity instanceof ItemEntity) {
+            return items.value();
+        }
+        if (entity instanceof Monster) {
+            return mobs.value();
+        }
+        if (entity instanceof LivingEntity) {
+            return animals.value();
+        }
+        return false;
+    }
+
     private void drawBox(DrawContext ctx, Projection.Rect rect, int color) {
         if (fill.value()) {
             int a = (int) (fillAlpha.value() / 100f * 255);
             Render2D.rect(ctx, rect.x1(), rect.y1(), rect.width(), rect.height(),
                     (color & 0x00FFFFFF) | (a << 24));
         }
+        float t = (float) lineWidth.value();
         if (brackets.value()) {
             float len = Math.min(Math.min(rect.width(), rect.height()) * (bracketLength.floatValue() / 100f),
                     Math.min(rect.width(), rect.height()) * 0.5f);
-            float t = (float) lineWidth.value();
-            // four corners, two strokes each
             Render2D.rect(ctx, rect.x1(), rect.y1(), len, t, color);
             Render2D.rect(ctx, rect.x1(), rect.y1(), t, len, color);
             Render2D.rect(ctx, rect.x2() - len, rect.y1(), len, t, color);
@@ -105,7 +125,6 @@ public class ESP extends Module {
             Render2D.rect(ctx, rect.x2() - len, rect.y2() - t, len, t, color);
             Render2D.rect(ctx, rect.x2() - t, rect.y2() - len, t, len, color);
         } else {
-            float t = (float) lineWidth.value();
             Render2D.rect(ctx, rect.x1(), rect.y1(), rect.width(), t, color);
             Render2D.rect(ctx, rect.x1(), rect.y2() - t, rect.width(), t, color);
             Render2D.rect(ctx, rect.x1(), rect.y1(), t, rect.height(), color);
@@ -126,53 +145,22 @@ public class ESP extends Module {
     private String label(Entity entity) {
         StringBuilder sb = new StringBuilder(entity.getName().getString());
         if (health.value() && entity instanceof LivingEntity living) {
-            sb.append(" ").append(String.format("%.1f", living.getHealth()));
+            sb.append(' ').append(oneDecimal(living.getHealth()));
         }
-        if (distance.value() && mc.player != null) {
-            sb.append(" ").append(String.format("%.0fm", mc.player.distanceTo(entity)));
+        if (distance.value()) {
+            sb.append(' ').append((int) Math.round(Math.sqrt(entity.squaredDistanceTo(mc.player)))).append('m');
         }
         return sb.toString();
     }
 
-    private List<Entity> collect() {
-        List<Entity> out = new ArrayList<>();
-        if (mc.world == null || mc.player == null) {
-            return out;
+    /** Replaces String.format("%.1f") - the formatter was called per entity per frame. */
+    static String oneDecimal(double value) {
+        int tenths = (int) Math.round(value * 10.0);
+        if (tenths < 0) {
+            tenths = -tenths;
+            return "-" + (tenths / 10) + "." + (tenths % 10);
         }
-        for (Entity entity : mc.world.getEntities()) {
-            if (entity == mc.player) {
-                continue;
-            }
-            if (mc.player.distanceTo(entity) > range.value()) {
-                continue;
-            }
-            if (entity.isInvisible() && !invisibles.value()) {
-                continue;
-            }
-            if (entity instanceof PlayerEntity) {
-                if (!players.value()) {
-                    continue;
-                }
-            } else if (entity instanceof ItemEntity) {
-                if (!items.value()) {
-                    continue;
-                }
-            } else if (entity instanceof Monster) {
-                if (!mobs.value()) {
-                    continue;
-                }
-            } else if (entity instanceof LivingEntity) {
-                if (!animals.value()) {
-                    continue;
-                }
-            } else {
-                continue;
-            }
-            out.add(entity);
-        }
-        // Nearest last so the closest box wins the overlap.
-        out.sort(Comparator.comparingDouble((Entity e) -> mc.player.squaredDistanceTo(e)).reversed());
-        return out;
+        return (tenths / 10) + "." + (tenths % 10);
     }
 
     private int color(Entity entity, Palette palette) {

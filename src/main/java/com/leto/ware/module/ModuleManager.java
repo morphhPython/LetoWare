@@ -35,6 +35,7 @@ public final class ModuleManager {
         // combat
         register(new KillAura());
         register(new LegitAura());
+        register(new AimAssist());
         register(new AutoCrystal());
         register(new AutoAnchor());
         register(new AutoMace());
@@ -121,6 +122,15 @@ public final class ModuleManager {
         register(new CustomSky());
         register(new ShaderHUD());
         register(new KillEffects());
+        register(new TargetESP());
+        register(new BlockESP());
+        register(new HandGlow());
+        register(new JumpCircles());
+        register(new AttackEffect());
+        register(new ViewModel());
+        register(new Accessories());
+        register(new MaceSkin());
+        register(new CustomSkin());
         // player
         register(new AutoTool());
         register(new FastPlace());
@@ -266,6 +276,8 @@ public final class ModuleManager {
     }
 
     public void onRender2D(DrawContext ctx, float tickDelta) {
+        com.leto.ware.render.Projection.beginFrame(
+                net.minecraft.client.MinecraftClient.getInstance().gameRenderer.getCamera());
         for (Module module : modules) {
             if (!module.enabled()) {
                 continue;

@@ -38,7 +38,8 @@ public final class SkinPack {
 
     public enum Sword {
         NONE, KARAMBIT, M9, BUTTERFLY, TALON, FLIP, BOWIE, KATANA, CLEAVER,
-        DAGGER, KUKRI, SCYTHE, CLAYMORE, CUSTOM
+        DAGGER, KUKRI, SCYTHE, CLAYMORE, HUNTSMAN, GUT, FALCHION, STILETTO,
+        SKELETON, CLASSIC, URSUS, NOMAD, PARACORD, SURVIVAL, CUSTOM
     }
 
     public enum Bow { NONE, AWP, SCOUT, LONGBOW, RECURVE, SHORTBOW, CUSTOM }
@@ -55,11 +56,13 @@ public final class SkinPack {
 
     public enum Shield { NONE, ROUND, TOWER, KITE, CREST, CUSTOM }
 
+    public enum Mace { NONE, IRON, GOLD, DIAMOND, NETHERITE, CRYSTAL, VOID }
+
     private static final String FOLDER = "LetoWareSkins";
     private static final String PACK_ID = "file/" + FOLDER;
     private static final String STATE_FILE = ".leto-state";
     /** Bumped when the generated art changes, so old packs rebuild on update. */
-    private static final String ART_VERSION = "3";
+    private static final String ART_VERSION = "4";
 
     private static final String[] SWORD_ITEMS = {
             "wooden_sword", "stone_sword", "iron_sword", "golden_sword",
@@ -87,6 +90,7 @@ public final class SkinPack {
     };
 
     private static final String TOTEM_ITEM = "totem_of_undying";
+    private static final String MACE_ITEM = "mace";
 
     /** Block files the Block page rewrites - the ones people actually stare at. */
     private static final String[] BLOCK_ITEMS = {
@@ -114,18 +118,24 @@ public final class SkinPack {
             LetoWare skins
             ==============
 
-            Drop PNG images in this folder and pick CUSTOM in the Skins tab.
+            Weapon presets are full 3D viewmodels rendered by the client:
+            CS:GO-style knives, recurve bows with draw bend, spears, maces and
+            axes. Pick one in the Skins tab; no texture pack is needed for the
+            first-person model.
 
-              sword.png   all swords, when SwordSkin is set to Custom
-              spear.png   all spears, when SpearSkin is set to Custom
-              axe.png     all axes, when AxeSkin is set to Custom
-              shield.png  shields, when ShieldSkin is set to Custom
-              bow.png     bows, when BowSkin is set to Custom
-              totem.png   the totem, when TotemSkin is set to Custom
+            PNG files in this folder are still used as inventory icons and for
+            the remaining 2D presets (CUSTOM entries):
+
+              sword.png   sword/knife icon, when SwordSkin is set to Custom
+              spear.png   spear icon, when SpearSkin is set to Custom
+              axe.png     axe icon, when AxeSkin is set to Custom
+              shield.png  shield texture, when ShieldSkin is set to Custom
+              bow.png     bow icon, when BowSkin is set to Custom
+              totem.png   totem icon, when TotemSkin is set to Custom
               block.png   obsidian and friends, when BlockSkin is set to Custom
 
             Transparent background works best. Non-square images are cropped to
-            the centre square. The resource pack rebuilds itself on selection
+            the centre square. The icon pack rebuilds itself on selection
             change and whenever one of these files is modified.
             """;
 
@@ -136,6 +146,7 @@ public final class SkinPack {
     private static volatile Spear spear = Spear.NONE;
     private static volatile Axe axe = Axe.NONE;
     private static volatile Shield shield = Shield.NONE;
+    private static volatile Mace mace = Mace.NONE;
 
     /** State last written to disk and confirmed enabled. */
     private static String appliedKey = "";
@@ -189,6 +200,12 @@ public final class SkinPack {
     public static void setShield(Shield value) {
         if (value != null) {
             shield = value;
+        }
+    }
+
+    public static void setMace(Mace value) {
+        if (value != null) {
+            mace = value;
         }
     }
 
@@ -317,7 +334,7 @@ public final class SkinPack {
         Path dir = client.getResourcePackDir().resolve(FOLDER);
         boolean wanted = sword != Sword.NONE || bow != Bow.NONE || totem != Totem.NONE
                 || block != Block.NONE || spear != Spear.NONE || axe != Axe.NONE
-                || shield != Shield.NONE;
+                || shield != Shield.NONE || mace != Mace.NONE;
 
         try {
             if (!wanted) {
@@ -502,6 +519,11 @@ public final class SkinPack {
             }
         }
 
+        if (mace != Mace.NONE) {
+            writePng(items.resolve(MACE_ITEM + ".png"), maceImage(mace));
+            written++;
+        }
+
         if (written > 0) {
             Files.writeString(dir.resolve("pack.mcmeta"), MC_META, StandardCharsets.UTF_8);
         }
@@ -648,6 +670,89 @@ public final class SkinPack {
 
     public static BufferedImage previewShield(Shield style) {
         return style == Shield.NONE ? null : shieldImage(style);
+    }
+
+    public static BufferedImage previewMace(Mace style) {
+        return style == Mace.NONE ? null : maceImage(style);
+    }
+
+    /** 16x16 inventory icon for the 3D mace presets. */
+    public static BufferedImage maceImage(Mace style) {
+        int metal;
+        int light;
+        int dark;
+        int wrap;
+        switch (style) {
+            case GOLD -> {
+                metal = 0xFFC99A28;
+                light = 0xFFFFE28A;
+                dark = 0xFF6E4F0E;
+                wrap = 0xFF3A2A12;
+            }
+            case DIAMOND -> {
+                metal = 0xFF39B7C9;
+                light = 0xFFB8F6FF;
+                dark = 0xFF17606C;
+                wrap = 0xFF15343A;
+            }
+            case NETHERITE -> {
+                metal = 0xFF3A3038;
+                light = 0xFF6E5F69;
+                dark = 0xFF141014;
+                wrap = 0xFF241018;
+            }
+            case CRYSTAL -> {
+                metal = 0xFF8A5CFF;
+                light = 0xFFD8C2FF;
+                dark = 0xFF3B1E80;
+                wrap = 0xFF1B1030;
+            }
+            case VOID -> {
+                metal = 0xFF1A1424;
+                light = 0xFF6E4BFF;
+                dark = 0xFF05030A;
+                wrap = 0xFF0E0818;
+            }
+            default -> {
+                metal = 0xFF8E98A3;
+                light = 0xFFE4EBF2;
+                dark = 0xFF454D55;
+                wrap = 0xFF2B2420;
+            }
+        }
+        Canvas canvas = new Canvas();
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                canvas.set(x, y, 0);
+            }
+        }
+        // Handle: diagonal from bottom-left to centre.
+        for (int i = 0; i < 10; i++) {
+            int x = 3 + i / 2;
+            int y = 14 - i;
+            canvas.set(x, y, wrap);
+            canvas.set(x + 1, y, metal);
+            canvas.set(x, y - 1, dark);
+        }
+        // Head: 6x6 block with bright face and spikes.
+        for (int y = 3; y <= 9; y++) {
+            for (int x = 8; x <= 14; x++) {
+                if (x < 16 && y < 16) {
+                    int shade = ((x + y) & 1) == 0 ? metal : light;
+                    canvas.set(x - 1, y - 1, shade);
+                }
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            canvas.set(6 + i, 1, light);
+            canvas.set(14, 4 + i, light);
+            canvas.set(6 + i, 10, dark);
+            canvas.set(5, 4 + i, dark);
+        }
+        canvas.set(11, 5, light);
+        canvas.set(12, 6, light);
+        canvas.set(11, 6, metal);
+        return canvas.image;
     }
 
     /** Cache key that changes with a custom image, so previews refresh. */

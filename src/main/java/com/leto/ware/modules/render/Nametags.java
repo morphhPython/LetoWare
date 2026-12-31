@@ -8,22 +8,18 @@ import com.leto.ware.render.Render2D;
 import com.leto.ware.setting.BoolSetting;
 import com.leto.ware.setting.NumberSetting;
 import com.leto.ware.theme.Palette;
+import com.leto.ware.util.EntityCache;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.Vec3d;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-
 /**
- * Names anchored above the entity's head.
- *
- * The plate is positioned from the projected head point, which is why it now
- * stays glued to the player instead of drifting: the old projection had a broken
- * pitch term and returned points in front of the camera for entities behind it.
+ * Names anchored above the entity's head. Reads the shared tick snapshot and
+ * formats numbers without allocating a Formatter per line.
  */
 public class Nametags extends Module {
 
@@ -44,11 +40,21 @@ public class Nametags extends Module {
 
     @Override
     public void onRender2D(DrawContext ctx, float tickDelta) {
-        if (!inGame()) {
+        if (!inGame() || mc.player == null) {
             return;
         }
         Palette palette = LetoWare.get().themes().current();
-        for (LivingEntity living : collect()) {
+        double limitSq = range.value() * range.value();
+        java.util.List<Entity> snapshot = EntityCache.entities();
+        for (int i = snapshot.size() - 1; i >= 0; i--) {
+            Entity entity = snapshot.get(i);
+            if (entity == mc.player || entity.squaredDistanceTo(mc.player) > limitSq
+                    || !(entity instanceof LivingEntity living)) {
+                continue;
+            }
+            if (!(living instanceof PlayerEntity) && !(mobs.value() && living instanceof Monster)) {
+                continue;
+            }
             Vec3d anchor = living.getLerpedPos(tickDelta).add(0, living.getHeight() + offsetY.value(), 0);
             Projection.Screen screen = Projection.of(anchor);
             if (!screen.visible()) {
@@ -60,7 +66,7 @@ public class Nametags extends Module {
 
             StringBuilder extra = new StringBuilder();
             if (health.value()) {
-                extra.append(String.format("  %.1f", living.getHealth()));
+                extra.append("  ").append(ESP.oneDecimal(living.getHealth()));
             }
             if (ping.value() && living instanceof net.minecraft.client.network.ClientPlayerEntity) {
                 extra.append("  ").append(living.getDisplayName().getString());
@@ -78,9 +84,9 @@ public class Nametags extends Module {
 
             float lineY = screen.y() + h + 1;
             if (extra.length() > 0) {
-                float ew = Render2D.textWidth(extra.toString()) * s;
-                Render2D.textScaledShadow(ctx, extra.toString().trim(),
-                        screen.x() - ew / 2f, lineY, s * 0.9f, 0xFFE4E4E4);
+                String line = extra.toString().trim();
+                float ew = Render2D.textWidth(line) * s;
+                Render2D.textScaledShadow(ctx, line, screen.x() - ew / 2f, lineY, s * 0.9f, 0xFFE4E4E4);
                 lineY += h;
             }
             if (items.value() && living instanceof PlayerEntity player) {
@@ -94,15 +100,10 @@ public class Nametags extends Module {
             }
             if (armour.value() && living instanceof PlayerEntity player) {
                 int pieces = 0;
-                for (net.minecraft.entity.EquipmentSlot slot : new net.minecraft.entity.EquipmentSlot[]{
-                        net.minecraft.entity.EquipmentSlot.HEAD,
-                        net.minecraft.entity.EquipmentSlot.CHEST,
-                        net.minecraft.entity.EquipmentSlot.LEGS,
-                        net.minecraft.entity.EquipmentSlot.FEET}) {
-                    if (!player.getEquippedStack(slot).isEmpty()) {
-                        pieces++;
-                    }
-                }
+                if (!player.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD).isEmpty()) pieces++;
+                if (!player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isEmpty()) pieces++;
+                if (!player.getEquippedStack(net.minecraft.entity.EquipmentSlot.LEGS).isEmpty()) pieces++;
+                if (!player.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET).isEmpty()) pieces++;
                 if (pieces > 0) {
                     String gear = pieces + "/4";
                     float gw = Render2D.textWidth(gear) * s * 0.85f;
@@ -111,25 +112,5 @@ public class Nametags extends Module {
                 }
             }
         }
-    }
-
-    private List<LivingEntity> collect() {
-        List<LivingEntity> out = new ArrayList<>();
-        if (mc.world == null || mc.player == null) {
-            return out;
-        }
-        for (net.minecraft.entity.Entity entity : mc.world.getEntities()) {
-            if (entity == mc.player || mc.player.distanceTo(entity) > range.value()) {
-                continue;
-            }
-            if (entity instanceof PlayerEntity) {
-                out.add((PlayerEntity) entity);
-            } else if (mobs.value() && entity instanceof LivingEntity living
-                    && entity instanceof net.minecraft.entity.mob.Monster) {
-                out.add(living);
-            }
-        }
-        out.sort(Comparator.comparingDouble((LivingEntity e) -> mc.player.squaredDistanceTo(e)).reversed());
-        return out;
     }
 }

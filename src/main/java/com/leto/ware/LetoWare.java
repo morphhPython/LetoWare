@@ -64,6 +64,9 @@ public final class LetoWare implements ClientModInitializer {
             if (client.player == null || client.world == null) {
                 return;
             }
+            // One world snapshot per tick; every render module reads it instead
+            // of calling world.getEntities() itself.
+            com.leto.ware.util.EntityCache.refresh(client);
             // Tick order matters: modules read the world, HUD reads module state.
             modules.onTick();
             hud.onTick();
@@ -82,6 +85,8 @@ public final class LetoWare implements ClientModInitializer {
             net.minecraft.client.render.Camera camera = client.gameRenderer.getCamera();
             // One camera resolve and one buffer flush per frame instead of one per
             // primitive; every module draws inside this bracket.
+            com.leto.ware.util.EntityCache.refresh(client);
+            com.leto.ware.render.Projection.beginFrame(camera);
             com.leto.ware.render.Render3D.beginFrame(camera);
             try {
                 modules.onRender3D(new net.minecraft.client.util.math.MatrixStack(),

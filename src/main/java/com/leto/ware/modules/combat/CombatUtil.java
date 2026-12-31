@@ -2,6 +2,7 @@ package com.leto.ware.modules.combat;
 
 import com.leto.ware.LetoWare;
 import com.leto.ware.setting.MultiSetting;
+import com.leto.ware.util.EntityCache;
 import com.leto.ware.util.Friends;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
@@ -15,6 +16,9 @@ import java.util.Comparator;
 import java.util.List;
 
 public final class CombatUtil {
+
+    private static LivingEntity lastAttacked;
+    private static long lastAttackedAt;
 
     private CombatUtil() {
     }
@@ -65,7 +69,7 @@ public final class CombatUtil {
         if (mc().world == null || mc().player == null) {
             return found;
         }
-        for (Entity entity : mc().world.getEntities()) {
+        for (Entity entity : EntityCache.entities()) {
             if (!valid(entity, targets, range)) {
                 continue;
             }
@@ -104,10 +108,23 @@ public final class CombatUtil {
         if (mc().interactionManager == null || mc().player == null) {
             return;
         }
+        if (target instanceof LivingEntity living) {
+            lastAttacked = living;
+            lastAttackedAt = System.currentTimeMillis();
+        }
+        com.leto.ware.modules.render.AttackEffect.onAttack(target);
         mc().interactionManager.attackEntity(mc().player, target);
         if (swing) {
             mc().player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
         }
+    }
+
+    /** Last entity hit by any LetoWare combat module, within the last 2 seconds. */
+    public static LivingEntity lastAttacked() {
+        if (lastAttacked == null || System.currentTimeMillis() - lastAttackedAt > 2000L) {
+            return null;
+        }
+        return lastAttacked;
     }
 
     public static boolean isAntiBotName(String name) {

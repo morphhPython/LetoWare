@@ -2,6 +2,7 @@ package com.leto.ware.modules.render;
 
 import com.leto.ware.module.Category;
 import com.leto.ware.module.Module;
+import com.leto.ware.util.EntityCache;
 import com.leto.ware.render.Render3D;
 import com.leto.ware.setting.BoolSetting;
 import com.leto.ware.setting.ColorSetting;
@@ -154,7 +155,7 @@ public class PlayerModel extends Module {
             out.add(mc.player);
         }
         if (lookAtOthers) {
-            for (Entity entity : mc.world.getEntities()) {
+            for (Entity entity : EntityCache.entities()) {
                 if (out.size() >= MAX_PLAYERS) {
                     break;
                 }

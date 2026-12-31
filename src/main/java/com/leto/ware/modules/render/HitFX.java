@@ -2,6 +2,7 @@ package com.leto.ware.modules.render;
 
 import com.leto.ware.module.Category;
 import com.leto.ware.module.Module;
+import com.leto.ware.util.EntityCache;
 import com.leto.ware.render.Render3D;
 import com.leto.ware.setting.BoolSetting;
 import com.leto.ware.setting.ColorSetting;
@@ -87,7 +88,7 @@ public class HitFX extends Module {
         long now = System.currentTimeMillis();
         effects.removeIf(effect -> now - effect.born > LIFE_MS);
 
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : EntityCache.entities()) {
             if (!(entity instanceof LivingEntity living) || living == mc.player && !targets.value()) {
                 continue;
             }

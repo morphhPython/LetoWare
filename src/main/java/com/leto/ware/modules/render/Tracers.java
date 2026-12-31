@@ -8,23 +8,16 @@ import com.leto.ware.render.Render2D;
 import com.leto.ware.setting.BoolSetting;
 import com.leto.ware.setting.NumberSetting;
 import com.leto.ware.theme.Palette;
+import com.leto.ware.util.EntityCache;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.Vec3d;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Lines from the bottom of the screen to each entity.
- *
- * Drawn in the 2D pass: a world-space line needs a vertex format the 1.21.11
- * line layer does not accept without a width element, and through-wall lines
- * never ordered correctly against terrain. A screen-space line has neither
- * problem and is what every CS-style client actually draws.
+ * Lines from the bottom of the screen to each entity, read from the shared
+ * tick snapshot and drawn with the span-based line routine.
  */
 public class Tracers extends Module {
 
@@ -44,7 +37,7 @@ public class Tracers extends Module {
 
     @Override
     public void onRender2D(DrawContext ctx, float tickDelta) {
-        if (!inGame()) {
+        if (!inGame() || mc.player == null) {
             return;
         }
         Palette palette = LetoWare.get().themes().current();
@@ -52,41 +45,11 @@ public class Tracers extends Module {
         float height = ctx.getScaledWindowHeight();
         float startX = width / 2f;
         float startY = height * (float) originY.value();
+        double limitSq = range.value() * range.value();
+        float lineWidth = thickness.floatValue();
 
-        for (Entity entity : collect()) {
-            Projection.Screen screen = Projection.of(entity.getEntityPos().add(0, entity.getHeight() * 0.5, 0));
-            if (!screen.visible()) {
-                continue;
-            }
-            int color = color(entity, palette);
-            drawLine(ctx, startX, startY, screen.x(), screen.y(), (float) thickness.value(), color);
-        }
-    }
-
-    /** Bresenham-free line: sample the segment and stamp square segments. */
-    private void drawLine(DrawContext ctx, float x1, float y1, float x2, float y2, float t, int color) {
-        float dx = x2 - x1;
-        float dy = y2 - y1;
-        float length = (float) Math.sqrt(dx * dx + dy * dy);
-        if (length < 1f) {
-            return;
-        }
-        int steps = (int) Math.min(600, Math.max(1, length));
-        for (int i = 0; i <= steps; i++) {
-            float f = i / (float) steps;
-            float x = x1 + dx * f;
-            float y = y1 + dy * f;
-            Render2D.rect(ctx, x - t / 2f, y - t / 2f, t, t, color);
-        }
-    }
-
-    private List<Entity> collect() {
-        List<Entity> out = new ArrayList<>();
-        if (mc.world == null || mc.player == null) {
-            return out;
-        }
-        for (Entity entity : mc.world.getEntities()) {
-            if (entity == mc.player || mc.player.distanceTo(entity) > range.value()) {
+        for (Entity entity : EntityCache.entities()) {
+            if (entity == mc.player || entity.squaredDistanceTo(mc.player) > limitSq) {
                 continue;
             }
             boolean friend = entity instanceof PlayerEntity player
@@ -105,14 +68,16 @@ public class Tracers extends Module {
             } else {
                 continue;
             }
-            out.add(entity);
+            Projection.Screen screen = Projection.of(entity.getEntityPos().add(0, entity.getHeight() * 0.5, 0));
+            if (!screen.visible()) {
+                continue;
+            }
+            Render2D.line(ctx, startX, startY, screen.x(), screen.y(), lineWidth, color(entity, friend, palette));
         }
-        return out;
     }
 
-    private int color(Entity entity, Palette palette) {
-        if (entity instanceof PlayerEntity player
-                && com.leto.ware.util.Friends.isFriend(player.getName().getString())) {
+    private int color(Entity entity, boolean friend, Palette palette) {
+        if (friend) {
             return 0xFF4FA3FF;
         }
         if (healthColor.value() && entity instanceof LivingEntity living) {
