@@ -178,6 +178,10 @@ public class TriggerBot extends Module {
 
     @Override
     public void onEnable() {
+        clicker.reset();
+        reaction.reset();
+        lastTarget = null;
+        resprint = false;
         attackCooldown = 0;
         releaseTimer = 0;
         rePressDelay = 0;
@@ -189,12 +193,17 @@ public class TriggerBot extends Module {
         lastFallY = 0.0;
         fallStateValid = false;
         fallStateFlag = false;
+        lastWorldTime = Long.MIN_VALUE;
+        tpsClientTicks = 0;
+        tpsServerTicks = 0;
+        measuredTps = 20.0;
         status = "";
     }
 
     @Override
     public void onDisable() {
         clicker.reset();
+        reaction.reset();
         lastTarget = null;
         lockedTarget = null;
         pendingTarget = null;
@@ -224,12 +233,17 @@ public class TriggerBot extends Module {
         }
         if (releaseTimer > 0) {
             releaseTimer--;
-            if (releaseTimer == 0) {
-                rePressDelay = RELEASE_TICKS;
-            }
         }
         if (rePressDelay > 0) {
             rePressDelay--;
+        }
+
+        // Sprint comes back on the next tick no matter what paused the trigger;
+        // leaving it off would strand the player walking after a single hit.
+        if (resprint) {
+            resprint = false;
+            mc.player.setSprinting(true);
+            Packets.send(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.START_SPRINTING));
         }
 
         if (pauseOnScreen.value() && mc.currentScreen != null) {
@@ -244,10 +258,10 @@ public class TriggerBot extends Module {
             mc.interactionManager.stopUsingItem(mc.player);
         }
 
-        // Sprint comes back on the tick after a stop-sprint hit.
-        if (resprint) {
-            resprint = false;
-            mc.player.setSprinting(true);
+        // A combo lunge only lives while airborne; landing clears it even if
+        // the swing never landed (target moved, screen opened, etc.).
+        if (comboActive && mc.player.isOnGround()) {
+            comboActive = false;
         }
 
         ServerProfile server = server();
@@ -261,6 +275,7 @@ public class TriggerBot extends Module {
             if (entity == null) {
                 lockedTarget = null;
                 pendingTarget = null;
+                comboActive = false;
                 status = "no target";
                 return;
             }
@@ -312,6 +327,13 @@ public class TriggerBot extends Module {
             status = "charging";
             return;
         }
+        // Release/re-press cadence: after a swing the trigger releases for
+        // RELEASE_TICKS and only re-presses once that window and the attack
+        // cooldown have both elapsed.
+        if (modern && (releaseTimer > 0 || rePressDelay > 0)) {
+            status = "re-pressing";
+            return;
+        }
 
         long now = System.currentTimeMillis();
         if (!modern) {
@@ -355,12 +377,20 @@ public class TriggerBot extends Module {
         idleTicks = 0;
 
         if (modern) {
-            attackCooldown = Math.max(1, (int) Math.round(10));
+            // Real attack speed instead of a hardcoded 10 ticks: sword 1.6 =>
+            // ~12.5 ticks per full bar, scaled by the required charge fraction.
+            float progressPerTick = mc.player.getAttackCooldownProgressPerTick();
+            float ticksPerSwing = 1.0f / Math.max(0.05f, progressPerTick);
+            attackCooldown = Math.max(1, (int) Math.ceil(ticksPerSwing * Math.max(0.5f, requiredCharge)));
             releaseTimer = RELEASE_TICKS;
+            rePressDelay = 2;
         } else {
+            releaseTimer = 0;
+            rePressDelay = 0;
             clicker.click(now, Math.min(cps.value(), server.cpsMax()),
                     Math.min(cps.value(), server.cpsMax()), server);
         }
+        comboActive = false;
     }
 
     private void updateTps() {
@@ -403,9 +433,22 @@ public class TriggerBot extends Module {
             }
             return PlayerUtil.isCritPossible() || fallStateFlag;
         }
-        // Through grass: the target ray ignores foliage, which findTarget does
-        // by checking boxes instead of the block crosshair result.
-        return true;
+        // Through grass: foliage has no collision shape, so a COLLIDER ray
+        // still passes through grass/flowers while a solid wall blocks the hit.
+        return hasLineOfSight(target);
+    }
+
+    private boolean hasLineOfSight(LivingEntity target) {
+        if (mc.world == null || mc.player == null) {
+            return false;
+        }
+        Vec3d eye = mc.player.getEyePos();
+        Vec3d end = target.getBoundingBox().getCenter();
+        var hit = mc.world.raycast(new net.minecraft.world.RaycastContext(
+                eye, end, net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                net.minecraft.world.RaycastContext.FluidHandling.NONE, mc.player));
+        return hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS
+                || hit.getPos().squaredDistanceTo(eye) >= end.squaredDistanceTo(eye) - 0.05;
     }
 
     private void startComboLunge(LivingEntity target) {
@@ -424,9 +467,10 @@ public class TriggerBot extends Module {
         Packets.send(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.START_SPRINTING));
         comboActive = true;
         status = "combo lunge";
-        // Swing on the airborne tick so the critical condition is live.
+        // Swing on the next airborne tick so the critical condition is live.
         attackCooldown = 0;
-        releaseTimer = 2;
+        releaseTimer = 0;
+        rePressDelay = 0;
     }
 
     /**

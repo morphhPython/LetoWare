@@ -52,6 +52,8 @@ public class HitFX extends Module {
 
     private static final int MAX_EFFECTS = 32;
     private static final long LIFE_MS = 420L;
+    private static final long DEDUPE_MS = 150L;
+    private static HitFX instance;
 
     private final EnumSetting<Style> style = mode("Style", "Shape drawn on the hit.", Style.RING);
     private final ColorSetting color = color("Colour", "Hit colour.", 0xFFFF5C7A);
@@ -64,62 +66,97 @@ public class HitFX extends Module {
     private final BoolSetting homing = bool("Follow", "Keep the effect on the body instead of the air.", true);
 
     private final List<Effect> effects = new ArrayList<>();
+    private final java.util.concurrent.ConcurrentLinkedQueue<LivingEntity> pending =
+            new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final java.util.Map<Integer, Long> hitAt = new java.util.HashMap<>();
 
     public HitFX() {
         super("HitFX", "World-space hit sparks.", Category.RENDER);
         settings.add(color);
+        instance = this;
     }
 
     private ColorSetting color(String name, String description, int argb) {
         return new ColorSetting(name, description, argb);
     }
 
+    /**
+     * Damage packet hook. Runs before the hurt flash is applied, so the effect
+     * appears on the exact tick the server reports a hit - including hits on
+     * the local player, which EntityCache never contains.
+     */
+    public static void onDamage(Entity entity) {
+        HitFX self = instance;
+        if (self == null || !self.enabled() || !(entity instanceof LivingEntity living)) {
+            return;
+        }
+        self.pending.offer(living);
+    }
+
     @Override
     public void onDisable() {
         effects.clear();
+        pending.clear();
+        hitAt.clear();
     }
 
     @Override
     public void onTick() {
         if (!inGame() || mc.world == null) {
             effects.clear();
+            pending.clear();
+            hitAt.clear();
             return;
         }
         long now = System.currentTimeMillis();
         effects.removeIf(effect -> now - effect.born > LIFE_MS);
+        hitAt.values().removeIf(at -> now - at > LIFE_MS);
 
+        while (!pending.isEmpty()) {
+            LivingEntity living = pending.poll();
+            if (living != null) {
+                tryAdd(living, now);
+            }
+        }
+
+        // Backup scan: some servers/plugins emit damage without the packet.
+        // hurtTime ticks down from 10 to 0, and module ticks can run after the
+        // entity tick, so accept 8..10 instead of only 10.
         for (Entity entity : EntityCache.entities()) {
-            if (!(entity instanceof LivingEntity living) || living == mc.player && !targets.value()) {
-                continue;
+            if (entity instanceof LivingEntity living) {
+                if (living.hurtTime >= 8) {
+                    tryAdd(living, now);
+                }
             }
-            if (!(entity instanceof PlayerEntity) && !targets.value()) {
-                continue;
-            }
-            // hurtTime ticks down from 10; 10 is the first tick after the packet.
-            if (living.hurtTime != 10 || living.isDead()) {
-                continue;
-            }
-            if (effects.size() >= MAX_EFFECTS) {
-                break;
-            }
-            if (!Render3D.inRange(living.getEntityPos(), 48)) {
-                continue;
-            }
-            if (alreadyHit(living, now)) {
-                continue;
-            }
-            effects.add(new Effect(living, living.getBoundingBox().getCenter(), now));
+        }
+        if (mc.player != null && mc.player.hurtTime >= 8) {
+            tryAdd(mc.player, now);
         }
     }
 
-    /** One effect per entity per animation, not one per tick of hurtTime. */
-    private boolean alreadyHit(LivingEntity entity, long now) {
-        for (Effect effect : effects) {
-            if (effect.entity == entity && now - effect.born < LIFE_MS) {
-                return true;
-            }
+    private void tryAdd(LivingEntity living, long now) {
+        if (living.isDead() || living.getHealth() <= 0) {
+            return;
         }
-        return false;
+        boolean self = living == mc.player;
+        if (!targets.value() && (self || !(living instanceof PlayerEntity))) {
+            return;
+        }
+        if (living.getEntityWorld() != mc.world) {
+            return;
+        }
+        if (!Render3D.inRange(living.getEntityPos(), 48)) {
+            return;
+        }
+        Long last = hitAt.get(living.getId());
+        if (last != null && now - last < DEDUPE_MS) {
+            return;
+        }
+        if (effects.size() >= MAX_EFFECTS) {
+            effects.remove(0);
+        }
+        hitAt.put(living.getId(), now);
+        effects.add(new Effect(living, living.getBoundingBox().getCenter(), now));
     }
 
     @Override

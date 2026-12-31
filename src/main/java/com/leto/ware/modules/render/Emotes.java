@@ -124,12 +124,14 @@ public class Emotes extends Module {
                 continue;
             }
             forward = forward.normalize();
-            Vec3d right = new Vec3d(0, 1, 0).crossProduct(forward);
+            // Screen-plane basis: right = forward x worldUp, up = right x forward.
+            // The old up vector was negated and drew every symbol upside down.
+            Vec3d right = forward.crossProduct(new Vec3d(0, 1, 0));
             if (right.lengthSquared() < 0.0001) {
                 right = new Vec3d(1, 0, 0);
             }
             right = right.normalize();
-            Vec3d up = forward.crossProduct(right).normalize().multiply(-1.0);
+            Vec3d up = right.crossProduct(forward).normalize();
 
             drawShape(emote.symbol, centre, right, up, scale, tint);
         }

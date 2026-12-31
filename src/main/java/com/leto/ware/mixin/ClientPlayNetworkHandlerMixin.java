@@ -5,6 +5,7 @@ import com.leto.ware.modules.misc.KillSay;
 import com.leto.ware.modules.render.KillEffects;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.entity.Entity;
+import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,6 +31,22 @@ public class ClientPlayNetworkHandlerMixin {
      * for any living entity the moment it dies; it is the one signal that does
      * not depend on the client's own health simulation.
      */
+    /** Damage packet: feeds HitFX before the hurt flash is applied. */
+    @Inject(method = "onEntityDamage", at = @At("TAIL"))
+    private void leto$entityDamage(EntityDamageS2CPacket packet, CallbackInfo ci) {
+        if (LetoWare.get() == null || packet == null) {
+            return;
+        }
+        World world = LetoWare.mc().world;
+        if (world == null) {
+            return;
+        }
+        Entity entity = world.getEntityById(packet.entityId());
+        if (entity != null) {
+            com.leto.ware.modules.render.HitFX.onDamage(entity);
+        }
+    }
+
     @Inject(method = "onEntityStatus", at = @At("TAIL"))
     private void leto$entityStatus(EntityStatusS2CPacket packet, CallbackInfo ci) {
         if (LetoWare.get() == null || packet == null || packet.getStatus() != 3) {

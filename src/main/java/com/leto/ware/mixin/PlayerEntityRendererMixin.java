@@ -28,7 +28,11 @@ public class PlayerEntityRendererMixin {
             return;
         }
         SkinTextures old = state.skinTextures;
-        AssetInfo.TextureAsset body = new AssetInfo.TextureAssetInfo(texture);
+        // The renderer samples texturePath() directly. The single-argument
+        // TextureAssetInfo derives textures/<path>.png from the id, which never
+        // matches the dynamic texture registered under letoware:custom_skin;
+        // passing the id explicitly as the texture path keeps both in sync.
+        AssetInfo.TextureAsset body = new AssetInfo.TextureAssetInfo(texture, texture);
         state.skinTextures = new SkinTextures(body, old.cape(), old.elytra(), skin.skinModel(), old.secure());
     }
 }

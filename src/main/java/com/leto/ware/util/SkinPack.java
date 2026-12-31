@@ -155,6 +155,10 @@ public final class SkinPack {
     private static boolean foldersReady;
     private static int settleTicks;
     private static long verifyAt;
+    /** Selection debounce: rapid clicks/ticks coalesce into one rebuild + reload. */
+    private static String pendingKey = "";
+    private static int pendingTicks;
+    private static final int DEBOUNCE_TICKS = 6;
 
     private SkinPack() {
     }
@@ -239,11 +243,25 @@ public final class SkinPack {
         ensureFolders();
         String key = stateKey();
         if (key.equals(appliedKey)) {
+            pendingKey = "";
+            pendingTicks = 0;
             return;
         }
         if (key.equals(failedKey) && System.currentTimeMillis() - failedAt < 4000L) {
             return;
         }
+        // Wait a few ticks after the last selection change so switching through
+        // presets does not launch a resource reload per click.
+        if (!key.equals(pendingKey)) {
+            pendingKey = key;
+            pendingTicks = DEBOUNCE_TICKS;
+            return;
+        }
+        if (pendingTicks > 0) {
+            pendingTicks--;
+            return;
+        }
+        pendingKey = "";
         if (apply(client, key)) {
             appliedKey = key;
             failedKey = "";
@@ -294,7 +312,7 @@ public final class SkinPack {
         StringBuilder key = new StringBuilder(ART_VERSION);
         key.append('|').append(sword).append('|').append(bow).append('|').append(totem)
                 .append('|').append(block).append('|').append(spear).append('|')
-                .append(axe).append('|').append(shield);
+                .append(axe).append('|').append(shield).append('|').append(mace);
         if (sword == Sword.CUSTOM) {
             key.append("@sword:").append(stamp("sword.png"));
         }
@@ -338,8 +356,12 @@ public final class SkinPack {
 
         try {
             if (!wanted) {
-                disable(client);
+                boolean changed = disable(client);
                 deleteTree(dir);
+                // disable() only edits state now; one reload here restores vanilla.
+                if (changed) {
+                    client.reloadResources();
+                }
                 return true;
             }
 
@@ -417,7 +439,6 @@ public final class SkinPack {
         }
         if (changed) {
             options.write();
-            client.reloadResources();
             LetoWare.LOG.info("LetoWare skins: pack disabled");
         }
         return changed;

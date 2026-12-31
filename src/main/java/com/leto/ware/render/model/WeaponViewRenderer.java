@@ -78,8 +78,16 @@ public final class WeaponViewRenderer {
                     int left = entity.getItemUseTimeLeft();
                     draw = Math.max(0f, Math.min(1f, 1f - left / (float) max));
                 }
-                mesh = WeaponModels.bow(module.setting().get(), draw);
-                kind = WeaponModels.Kind.BOW;
+                SkinPack.Bow style = module.setting().get();
+                if (style == SkinPack.Bow.AWP || style == SkinPack.Bow.SCOUT) {
+                    // AWP and SSG 08 are dedicated sniper rifle meshes, not
+                    // recurve bows with a scope tube bolted on.
+                    mesh = WeaponModels.sniper(style);
+                    kind = WeaponModels.Kind.RIFLE;
+                } else {
+                    mesh = WeaponModels.bow(style, draw);
+                    kind = WeaponModels.Kind.BOW;
+                }
             }
         } else if (path.endsWith("_spear")) {
             SpearSkin module = leto.modules().get(SpearSkin.class);
@@ -165,6 +173,20 @@ public final class WeaponViewRenderer {
                 // The whole bow settles back as the string is drawn.
                 matrices.translate(0f, 0.02f, draw * 0.10f);
             }
+            case RIFLE -> {
+                // Long axis is +Z (stock at -Z, muzzle at +Z). Turn it around
+                // and sit it low-right so the player looks over the receiver
+                // with the scope silhouette reading clearly on screen.
+                matrices.translate(-0.28f * side, -0.19f, -0.40f);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((180f + 4f) * side));
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((-8f + swing * 6f) * side));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-2f - swing * 12f
+                        - (using ? draw * 4f : 0f)));
+                float scale = 0.52f;
+                matrices.scale(scale, scale, scale);
+                // Swing kicks the rifle butt back and muzzle up briefly.
+                matrices.translate(swing * 0.07f * side, swing * 0.05f, swing * 0.12f);
+            }
             case SPEAR -> {
                 matrices.translate(-0.10f * side, -0.04f, 0.02f);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(((float) Math.toDegrees(Math.PI) + 8f) * side));
@@ -218,7 +240,8 @@ public final class WeaponViewRenderer {
             }
             NativeImageBackedTexture texture = new NativeImageBackedTexture(
                     () -> "letoware weapon surface", image);
-            texture.upload();
+            // The NativeImageBackedTexture constructor already uploads; a second
+            // upload() just re-sends the same pixels.
             mc.getTextureManager().registerTexture(TEXTURE_ID, texture);
             textureReady = true;
             return true;

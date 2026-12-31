@@ -184,14 +184,18 @@ public final class Render2D {
     /** Glass card: base fill, subtle inner highlight along the top edge. */
     public static void card(DrawContext ctx, float x, float y, float w, float h, int radius) {
         Palette palette = p();
+        com.leto.ware.modules.render.ShaderHUD.decorate(ctx, x, y, w, h, radius);
         rounded(ctx, x, y, w, h, radius, palette.card());
+        com.leto.ware.modules.render.ShaderHUD.wash(ctx, x, y, w, h, radius);
         rounded(ctx, x, y, w, 1, 1, palette.border());
     }
 
     public static void panel(DrawContext ctx, float x, float y, float w, float h, int radius) {
         Palette palette = p();
+        com.leto.ware.modules.render.ShaderHUD.decorate(ctx, x, y, w, h, radius);
         shadow(ctx, x, y, w, h, radius, 60);
         rounded(ctx, x, y, w, h, radius, palette.panel());
+        com.leto.ware.modules.render.ShaderHUD.wash(ctx, x, y, w, h, radius);
         rounded(ctx, x, y, w, 1, 1, palette.border());
     }
 

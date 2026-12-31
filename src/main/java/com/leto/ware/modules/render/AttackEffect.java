@@ -35,6 +35,8 @@ public class AttackEffect extends Module {
 
     private final List<Hit> hits = new ArrayList<>();
     private long lastFlashAt;
+    private long lastAttackAt;
+    private int lastTargetId = Integer.MIN_VALUE;
 
     public AttackEffect() {
         super("AttackEffect", "mcgui hit effect: Flash, Slash or Impact.", Category.RENDER);
@@ -51,7 +53,17 @@ public class AttackEffect extends Module {
         if (player == null) {
             return;
         }
-        self.hits.removeIf(h -> System.currentTimeMillis() - h.born > LIFE_MS);
+        long now = System.currentTimeMillis();
+        int targetId = target == null ? -1 : target.getId();
+        // CombatUtil fires before interactionManager.attackEntity, and the
+        // interaction mixin fires again at HEAD for the same swing. Collapse
+        // the pair so one hit never spawns two effects or two flashes.
+        if (targetId == self.lastTargetId && now - self.lastAttackAt < 40L) {
+            return;
+        }
+        self.lastAttackAt = now;
+        self.lastTargetId = targetId;
+        self.hits.removeIf(h -> now - h.born > LIFE_MS);
         if (self.hits.size() >= MAX_EFFECTS) {
             self.hits.remove(0);
         }
@@ -61,13 +73,16 @@ public class AttackEffect extends Module {
         } else {
             hitPos = player.getEyePos().add(player.getRotationVec(1f).multiply(2.0));
         }
-        self.hits.add(new Hit(player.getEyePos(), player.getRotationVec(1f), hitPos, System.currentTimeMillis()));
-        self.lastFlashAt = System.currentTimeMillis();
+        self.hits.add(new Hit(player.getEyePos(), player.getRotationVec(1f), hitPos, now));
+        self.lastFlashAt = now;
     }
 
     @Override
     public void onDisable() {
         hits.clear();
+        lastFlashAt = 0L;
+        lastAttackAt = 0L;
+        lastTargetId = Integer.MIN_VALUE;
     }
 
     @Override

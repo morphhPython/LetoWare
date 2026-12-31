@@ -70,30 +70,40 @@ public class ShaderHUD extends Module {
     /** Second half of the pass: the inner wash sits on top of the body. */
     public static void wash(DrawContext ctx, float x, float y, float w, float h, int radius) {
         ShaderHUD module = instance;
-        if (module == null || !module.enabled()) {
+        if (module == null || !module.enabled() || w <= 2 || h <= 2) {
             return;
         }
         if (module.mode.get() == Mode.BLOOM) {
             return;
         }
         Palette palette = com.leto.ware.LetoWare.get().themes().current();
-        float alpha = (float) (module.wash.value() * 255.0 * 0.22);
+        // The old 0.22 multiplier produced ~19/255 alpha at the default slider,
+        // which was invisible over the dark glass body. 0.78 lands around 70/255:
+        // a readable wash that still lets cards and text sit on top.
+        int alpha = (int) (module.wash.value() * 255.0 * 0.78);
         if (alpha < 1) {
             return;
         }
-        int top = palette.alpha(palette.accent(), (int) alpha);
-        int bottom = palette.alpha(0xFFFFFF, (int) (alpha * 0.35f));
+        int top = palette.alpha(palette.accent(), alpha);
+        int bottom = palette.alpha(0xFFFFFF, Math.max(1, (int) (alpha * 0.22f)));
         Render2D.gradientV(ctx, x + 1, y + 1, w - 2, Math.max(2, h - 2), top, bottom);
+        // Bright top edge sheen so the wash reads as a lit surface.
+        Render2D.rounded(ctx, x + Math.min(radius, w * 0.25f), y + 1,
+                Math.max(1, w - Math.min(radius, w * 0.25f) * 2), Math.max(1, Math.min(3, h * 0.12f)),
+                1, palette.alpha(0xFFFFFF, Math.min(220, (int) (alpha * 0.9f))));
     }
 
     private void draw(DrawContext ctx, float x, float y, float w, float h, int radius) {
         Palette palette = com.leto.ware.LetoWare.get().themes().current();
         if (mode.get() != Mode.GRADIENT) {
-            int layers = 4;
-            float base = (float) (strength.value() * 0.30);
+            int layers = 5;
+            float strengthValue = (float) strength.value();
+            // Outermost layer faint, innermost bright: stacked rounded rects
+            // build a real halo. At the default 0.55 strength the inside edge
+            // reaches ~150/255 cumulative alpha instead of the old ~15/255.
             for (int i = layers; i >= 1; i--) {
                 float t = i / (float) layers;
-                int alpha = (int) (base * 255f * t * 0.35f / layers);
+                int alpha = (int) (strengthValue * 150f * (1f - t * 0.78f));
                 if (alpha <= 1) {
                     continue;
                 }
@@ -103,11 +113,45 @@ public class ShaderHUD extends Module {
             }
         }
         if (mode.get() == Mode.GRADIENT) {
-            // No bleed: just a thin light bank at the top edge, which is the part
-            // of the glass look a driver-light machine can still afford.
-            int alpha = (int) (strength.value() * 40f);
-            Render2D.rounded(ctx, x, y, w, Math.max(2, h * 0.30f), radius,
-                    palette.alpha(0xFFFFFF, alpha));
+            // Gradient-only mode: a strong light bank across the top third.
+            int alpha = (int) (strength.value() * 110f);
+            Render2D.gradientV(ctx, x + 1, y + 1, Math.max(1, w - 2), Math.max(2, h * 0.38f),
+                    palette.alpha(0xFFFFFF, alpha), palette.alpha(0xFFFFFF, 0));
+        }
+    }
+
+    /** Screen-space pass so the module is visible even with no panel open. */
+    @Override
+    public void onRender2D(DrawContext ctx, float tickDelta) {
+        if (!inGame() || !hud.value()) {
+            return;
+        }
+        Palette palette = com.leto.ware.LetoWare.get().themes().current();
+        int w = mc.getWindow().getScaledWidth();
+        int h = mc.getWindow().getScaledHeight();
+        float strengthValue = (float) strength.value();
+        float spreadPx = (float) spread.value();
+        boolean bloom = mode.get() != Mode.GRADIENT;
+        boolean gradient = mode.get() != Mode.BLOOM;
+
+        if (bloom) {
+            int edgeAlpha = Math.max(8, (int) (strengthValue * 70f));
+            int band = (int) Math.max(18f, spreadPx * 4.5f);
+            Render2D.gradientV(ctx, 0, 0, w, band,
+                    palette.alpha(palette.accent(), edgeAlpha), palette.alpha(palette.accent(), 0));
+            Render2D.gradientV(ctx, 0, h - band, w, band,
+                    palette.alpha(palette.accent(), 0), palette.alpha(palette.accent(), (int) (edgeAlpha * 0.75f)));
+            Render2D.glow(ctx, -band * 0.5f, -band * 0.5f, band * 2f, band * 2f, 20,
+                    palette.accent(), strengthValue * 0.45f);
+            Render2D.glow(ctx, w - band * 1.5f, -band * 0.5f, band * 2f, band * 2f, 20,
+                    palette.accent(), strengthValue * 0.45f);
+        }
+        if (gradient) {
+            int washAlpha = (int) (wash.value() * 48f);
+            if (washAlpha > 0) {
+                Render2D.gradientV(ctx, 0, 0, w, (int) (h * 0.24f),
+                        palette.alpha(palette.accent(), washAlpha), palette.alpha(palette.accent(), 0));
+            }
         }
     }
 

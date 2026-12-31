@@ -90,6 +90,26 @@ public class ClickGUI extends Screen {
     private Hit configFieldHit;
     private Hit configCreateHit;
     private Hit configSaveHit;
+    private Hit customAccentHit;
+
+    // ---- RGB colour picker popup state ------------------------------------
+    private static final float PICKER_W = 200f;
+    private static final float PICKER_H = 240f;
+    private static final int[] PICKER_PRESETS = {
+            0xFFFFFFFF, 0xFF111111, 0xFFEF4B84, 0xFFFF6B36,
+            0xFFE8A33D, 0xFF2FD97A, 0xFF36A7FF, 0xFF9B5CFF
+    };
+    private ColorSetting pickerSetting;
+    private boolean pickerAccent;
+    private int pickerColor = 0xFFFFFFFF;
+    private float pickerHue;
+    private float pickerSat;
+    private float pickerVal;
+    private float pickerX;
+    private float pickerY;
+    private String pickerHex = "FFFFFF";
+    private boolean pickerHexEdit;
+    private int pickerDrag = -1; // 0 = SV square, 1 = hue strip, 2..4 = R/G/B
 
     private Setting capturing;
     private Module capturingBind;
@@ -128,6 +148,13 @@ public class ClickGUI extends Screen {
     @Override
     public boolean shouldPause() {
         return false;
+    }
+
+    @Override
+    public void removed() {
+        closeColorPicker();
+        SkinPreview.clear();
+        super.removed();
     }
 
     // ------------------------------------------------------------------ layout
@@ -220,6 +247,7 @@ public class ClickGUI extends Screen {
             Render2D.textCentered(ctx, hint, panelX + panelW / 2f,
                     panelY + panelH + 8, palette.textDim());
         }
+        drawColorPicker(ctx, palette, mouseX, mouseY);
         super.render(ctx, mouseX, mouseY, delta);
     }
 
@@ -238,11 +266,13 @@ public class ClickGUI extends Screen {
     }
 
     private void drawPanel(DrawContext ctx, Palette palette) {
+        com.leto.ware.modules.render.ShaderHUD.decorate(ctx, panelX, panelY, panelW, panelH, 16);
         Render2D.shadow(ctx, panelX, panelY + 2, panelW, panelH, 16, 130);
 
         // Body: translucent so the world keeps moving behind the sheet.
         Render2D.rounded(ctx, panelX, panelY, panelW, panelH, 16,
                 palette.alpha(palette.panel(), 184));
+        com.leto.ware.modules.render.ShaderHUD.wash(ctx, panelX, panelY, panelW, panelH, 16);
         Render2D.gradientV(ctx, panelX + 1, panelY + 1, panelW - 2, panelH * 0.5f,
                 palette.alpha(0xFFFFFF, 12), palette.alpha(0xFFFFFF, 0));
         Render2D.gradientV(ctx, panelX + 1, panelY + panelH * 0.62f, panelW - 2, panelH * 0.38f,
@@ -397,6 +427,7 @@ public class ClickGUI extends Screen {
         accentHits.clear();
         configHits.clear();
         resetAccentHit = null;
+        customAccentHit = null;
 
         if (selected.equals("Themes")) {
             drawThemes(ctx, palette, mouseX, mouseY);
@@ -463,7 +494,9 @@ public class ClickGUI extends Screen {
         int fill = on
                 ? Render2D.lerpColor(palette.alpha(palette.card(), 150), palette.alpha(palette.accent(), 34), 0.55f)
                 : palette.alpha(palette.card(), hover ? 168 : 116);
+        com.leto.ware.modules.render.ShaderHUD.decorate(ctx, x, y, w, h, 9);
         Render2D.rounded(ctx, x, y, w, h, 9, fill);
+        com.leto.ware.modules.render.ShaderHUD.wash(ctx, x, y, w, h, 9);
         if (on) {
             Render2D.glow(ctx, x, y, w, h, 9, palette.accent(), 0.16f);
         }
@@ -692,8 +725,13 @@ public class ClickGUI extends Screen {
             Render2D.textCentered(ctx, label, right - pillW / 2f, y + 11,
                     key.listening() ? palette.accent() : palette.textDim());
         } else if (setting instanceof ColorSetting color) {
-            Render2D.rounded(ctx, right - 22, y + 8, 22, 10, 3, color.argb());
-            Render2D.roundedStroke(ctx, right - 22, y + 8, 22, 10, 3, palette.alpha(0xFFFFFF, 50));
+            boolean activePicker = pickerOpen() && pickerSetting == color;
+            if (activePicker) {
+                Render2D.glow(ctx, right - 24, y + 6, 26, 14, 4, color.argb(), 0.45f);
+            }
+            Render2D.rounded(ctx, right - 24, y + 7, 26, 12, 3, color.argb() | 0xFF000000);
+            Render2D.roundedStroke(ctx, right - 24, y + 7, 26, 12, 3,
+                    activePicker ? palette.accent() : palette.alpha(0xFFFFFF, hover ? 120 : 55));
         } else if (setting instanceof StringSetting text) {
             float fieldX = x + 16;
             float fieldW = w - 32;
@@ -793,6 +831,20 @@ public class ClickGUI extends Screen {
             }
             accentHits.add(new AccentHit(accent, new Hit(sx, y, 20, 20)));
         }
+
+        // Full RGB picker entry point next to the fixed accent chips.
+        float pickX = x + ACCENTS.length * 26;
+        boolean pickHover = Render2D.hovered(mouseX, mouseY, pickX, y, 20, 20);
+        if (pickHover) {
+            Render2D.glow(ctx, pickX, y, 20, 20, 6, palette.accent(), 0.55f);
+        }
+        Render2D.rounded(ctx, pickX, y, 20, 20, 6, palette.alpha(palette.card(), 220));
+        Render2D.gradientH(ctx, pickX + 3, y + 3, 14, 6, 0xFFFF3030, 0xFFFFFF);
+        Render2D.gradientH(ctx, pickX + 3, y + 9, 14, 6, 0xFF3030FF, 0xFF30FFB0);
+        Render2D.roundedStroke(ctx, pickX, y, 20, 20, 6,
+                pickHover ? palette.alpha(palette.accent(), 220) : palette.alpha(0xFFFFFF, 60));
+        Render2D.textCentered(ctx, "+", pickX + 10, y + 6, 0xFFFFFFFF);
+        customAccentHit = new Hit(pickX, y, 20, 20);
 
         y += 28;
         boolean resetHover = Render2D.hovered(mouseX, mouseY, x, y, 100, 20);
@@ -1252,6 +1304,309 @@ public class ClickGUI extends Screen {
         return Character.toUpperCase(raw.charAt(0)) + raw.substring(1);
     }
 
+    // ------------------------------------------------------------------ colour picker
+
+    private boolean pickerOpen() {
+        return pickerSetting != null || pickerAccent;
+    }
+
+    private void openColorPicker(ColorSetting setting, float anchorX, float anchorY) {
+        pickerSetting = setting;
+        pickerAccent = false;
+        preparePicker(setting.argb() | 0xFF000000);
+        placePicker(anchorX, anchorY);
+    }
+
+    private void openAccentPicker(float anchorX, float anchorY) {
+        pickerSetting = null;
+        pickerAccent = true;
+        var themes = LetoWare.get().themes();
+        int initial = themes.customAccent() ? themes.accentOverride() : themes.accent();
+        preparePicker(initial | 0xFF000000);
+        placePicker(anchorX, anchorY);
+    }
+
+    private void preparePicker(int color) {
+        pickerColor = color;
+        float[] hsv = java.awt.Color.RGBtoHSB((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF, null);
+        pickerHue = hsv[0];
+        pickerSat = hsv[1];
+        pickerVal = hsv[2];
+        pickerHex = String.format(Locale.ROOT, "%06X", color & 0xFFFFFF);
+        pickerHexEdit = false;
+        pickerDrag = -1;
+    }
+
+    private void placePicker(float anchorX, float anchorY) {
+        pickerX = Math.max(8f, Math.min(width - PICKER_W - 8f, anchorX - PICKER_W + 24f));
+        pickerY = Math.max(8f, Math.min(height - PICKER_H - 8f, anchorY - 24f));
+    }
+
+    private void closeColorPicker() {
+        pickerSetting = null;
+        pickerAccent = false;
+        pickerDrag = -1;
+        pickerHexEdit = false;
+    }
+
+    private void pushPickerColor(int argb) {
+        int opaque = 0xFF000000 | (argb & 0xFFFFFF);
+        pickerColor = opaque;
+        pickerHex = String.format(Locale.ROOT, "%06X", opaque & 0xFFFFFF);
+        if (pickerSetting != null) {
+            pickerSetting.set(opaque);
+            LetoWare.get().config().markDirty();
+        } else if (pickerAccent) {
+            LetoWare.get().themes().setCustomAccent(opaque);
+        }
+    }
+
+    private void applyPickerHsv() {
+        int rgb = java.awt.Color.HSBtoRGB(pickerHue, pickerSat, pickerVal) & 0xFFFFFF;
+        pushPickerColor(0xFF000000 | rgb);
+    }
+
+    private void setPickerRgb(int r, int g, int b) {
+        r = Math.max(0, Math.min(255, r));
+        g = Math.max(0, Math.min(255, g));
+        b = Math.max(0, Math.min(255, b));
+        float[] hsv = java.awt.Color.RGBtoHSB(r, g, b, null);
+        pickerHue = hsv[0];
+        pickerSat = hsv[1];
+        pickerVal = hsv[2];
+        pushPickerColor(0xFF000000 | (r << 16) | (g << 8) | b);
+    }
+
+    private void exitPickerHexEdit() {
+        if (!pickerHexEdit) {
+            return;
+        }
+        pickerHexEdit = false;
+        pickerHex = String.format(Locale.ROOT, "%06X", pickerColor & 0xFFFFFF);
+    }
+
+    private static String hex6(int color) {
+        return String.format(Locale.ROOT, "%06X", color & 0xFFFFFF);
+    }
+
+    private void drawColorPicker(DrawContext ctx, Palette palette, int mouseX, int mouseY) {
+        if (!pickerOpen()) {
+            return;
+        }
+        float px = pickerX;
+        float py = pickerY;
+        Render2D.shadow(ctx, px, py, PICKER_W, PICKER_H, 10, 140);
+        Render2D.rounded(ctx, px, py, PICKER_W, PICKER_H, 10, palette.alpha(palette.panel(), 250));
+        Render2D.roundedStroke(ctx, px, py, PICKER_W, PICKER_H, 10,
+                palette.alpha(palette.accent(), 140));
+
+        String title = pickerSetting != null ? pickerSetting.name() : "Custom accent";
+        Render2D.text(ctx, trimText(title, PICKER_W - 44), px + 10, py + 7, palette.text());
+        boolean closeHover = Render2D.hovered(mouseX, mouseY, px + PICKER_W - 24, py + 4, 18, 14);
+        Render2D.textCentered(ctx, "x", px + PICKER_W - 15, py + 7,
+                closeHover ? palette.danger() : palette.textMuted());
+
+        // Saturation / value square for the active hue.
+        float sx = px + 10;
+        float sy = py + 24;
+        float sw = PICKER_W - 20;
+        float sh = 74;
+        int pure = 0xFF000000 | (java.awt.Color.HSBtoRGB(pickerHue, 1f, 1f) & 0xFFFFFF);
+        Render2D.gradientH(ctx, sx, sy, sw, sh, 0xFFFFFFFF, pure);
+        Render2D.gradientV(ctx, sx, sy, sw, sh, 0x00000000, 0xFF000000);
+        Render2D.roundedStroke(ctx, sx, sy, sw, sh, 4, palette.alpha(0xFFFFFF, 45));
+        float mx = sx + pickerSat * sw;
+        float my = sy + (1f - pickerVal) * sh;
+        Render2D.rounded(ctx, mx - 4, my - 4, 8, 8, 4, 0xFF101010);
+        Render2D.rounded(ctx, mx - 3, my - 3, 6, 6, 3, 0xFFFFFFFF);
+
+        // Hue strip.
+        float hx = px + 10;
+        float hy = py + 104;
+        float hw = PICKER_W - 20;
+        float hh = 10;
+        for (int i = 0; i < 6; i++) {
+            float t0 = i / 6f;
+            float t1 = (i + 1) / 6f;
+            int c0 = 0xFF000000 | (java.awt.Color.HSBtoRGB(t0, 1f, 1f) & 0xFFFFFF);
+            int c1 = 0xFF000000 | (java.awt.Color.HSBtoRGB(t1, 1f, 1f) & 0xFFFFFF);
+            Render2D.gradientH(ctx, hx + hw * t0, hy, Math.max(1, hw / 6f), hh, c0, c1);
+        }
+        Render2D.roundedStroke(ctx, hx, hy, hw, hh, 3, palette.alpha(0xFFFFFF, 55));
+        float hmark = hx + pickerHue * hw;
+        Render2D.rect(ctx, hmark - 1.5f, hy - 2, 3, hh + 4, 0xFF101010);
+        Render2D.rect(ctx, hmark - 0.5f, hy - 1, 1, hh + 2, 0xFFFFFFFF);
+
+        // R/G/B sliders.
+        int r = (pickerColor >> 16) & 0xFF;
+        int g = (pickerColor >> 8) & 0xFF;
+        int b = pickerColor & 0xFF;
+        int[] channels = {r, g, b};
+        String[] labels = {"R", "G", "B"};
+        int[] channelColors = {0xFFFF3A3A, 0xFF3AFF6A, 0xFF3A8CFF};
+        for (int i = 0; i < 3; i++) {
+            float ry = py + 124 + i * 18;
+            Render2D.text(ctx, labels[i], px + 10, ry + 2, palette.textDim());
+            float bx = px + 28;
+            float bw = PICKER_W - 28 - 36;
+            float by = ry + 6;
+            Render2D.rounded(ctx, bx, by, bw, 4, 2, palette.alpha(0x000000, 120));
+            float frac = channels[i] / 255f;
+            if (frac > 0.01f) {
+                Render2D.gradientH(ctx, bx, by, Math.max(2f, bw * frac), 4,
+                        0xFF151515, channelColors[i]);
+            }
+            Render2D.rounded(ctx, bx + bw * frac - 2, by - 3, 4, 10, 2, 0xFFFFFFFF);
+            Render2D.textRight(ctx, String.valueOf(channels[i]), px + PICKER_W - 10, ry + 2,
+                    palette.textDim());
+        }
+
+        // Hex field and live preview swatch.
+        float hexY = py + 184;
+        Render2D.rounded(ctx, px + 10, hexY, 38, 18, 5, pickerColor);
+        Render2D.roundedStroke(ctx, px + 10, hexY, 38, 18, 5, palette.alpha(0xFFFFFF, 70));
+        Render2D.rounded(ctx, px + 54, hexY, 100, 18, 5,
+                palette.alpha(0x000000, pickerHexEdit ? 130 : 80));
+        Render2D.roundedStroke(ctx, px + 54, hexY, 100, 18, 5,
+                pickerHexEdit ? palette.alpha(palette.accent(), 170)
+                        : palette.alpha(0xFFFFFF, 20));
+        String shownHex = pickerHexEdit ? pickerHex : "#" + hex6(pickerColor);
+        Render2D.text(ctx, pickerHexEdit ? shownHex : shownHex, px + 58, hexY + 5, palette.text());
+        if (pickerHexEdit && (System.currentTimeMillis() / 500) % 2 == 0) {
+            Render2D.rect(ctx, px + 58 + Render2D.textWidth(pickerHex), hexY + 5, 1, 8,
+                    palette.accent());
+        }
+        Render2D.textRight(ctx, "hex", px + PICKER_W - 10, hexY + 5, palette.textMuted());
+
+        // Palette quick-pick swatches.
+        float swY = py + 212;
+        float swW = 18f;
+        float gap = (PICKER_W - 20 - PICKER_PRESETS.length * swW) / (PICKER_PRESETS.length - 1);
+        for (int i = 0; i < PICKER_PRESETS.length; i++) {
+            float x = px + 10 + i * (swW + gap);
+            boolean hover = Render2D.hovered(mouseX, mouseY, x, swY, swW, 18);
+            int swatch = PICKER_PRESETS[i];
+            Render2D.rounded(ctx, x, swY, swW, 18, 4, swatch);
+            Render2D.roundedStroke(ctx, x, swY, swW, 18, 4,
+                    (swatch & 0xFFFFFF) == (pickerColor & 0xFFFFFF)
+                            ? palette.alpha(palette.accent(), 255)
+                            : palette.alpha(0xFFFFFF, hover ? 160 : 55));
+        }
+    }
+
+    private boolean pickerClick(double mouseX, double mouseY, int button) {
+        float px = pickerX;
+        float py = pickerY;
+        if (!Render2D.hovered(mouseX, mouseY, px, py, PICKER_W, PICKER_H)) {
+            closeColorPicker();
+            return true;
+        }
+        if (Render2D.hovered(mouseX, mouseY, px + PICKER_W - 24, py + 4, 18, 14)) {
+            closeColorPicker();
+            return true;
+        }
+        if (pickerHexEdit) {
+            pickerHex = String.format(Locale.ROOT, "%06X", pickerColor & 0xFFFFFF);
+        }
+        pickerHexEdit = false;
+
+        float sx = px + 10;
+        float sy = py + 24;
+        float sw = PICKER_W - 20;
+        float sh = 74;
+        if (Render2D.hovered(mouseX, mouseY, sx, sy, sw, sh)) {
+            pickerDrag = 0;
+            updatePickerDrag(mouseX, mouseY);
+            return true;
+        }
+        float hx = px + 10;
+        float hy = py + 104;
+        float hw = PICKER_W - 20;
+        if (Render2D.hovered(mouseX, mouseY, hx, hy - 3, hw, 16)) {
+            pickerDrag = 1;
+            updatePickerDrag(mouseX, mouseY);
+            return true;
+        }
+        for (int i = 0; i < 3; i++) {
+            float ry = py + 124 + i * 18;
+            if (Render2D.hovered(mouseX, mouseY, px + 24, ry, PICKER_W - 60, 16)) {
+                pickerDrag = 2 + i;
+                updatePickerDrag(mouseX, mouseY);
+                return true;
+            }
+        }
+        if (Render2D.hovered(mouseX, mouseY, px + 54, py + 184, 100, 18)) {
+            pickerHexEdit = true;
+            pickerHex = "";
+            return true;
+        }
+        float swY = py + 212;
+        float swW = 18f;
+        float gap = (PICKER_W - 20 - PICKER_PRESETS.length * swW) / (PICKER_PRESETS.length - 1);
+        for (int i = 0; i < PICKER_PRESETS.length; i++) {
+            float x = px + 10 + i * (swW + gap);
+            if (Render2D.hovered(mouseX, mouseY, x, swY, swW, 18)) {
+                int c = PICKER_PRESETS[i];
+                setPickerRgb((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
+                return true;
+            }
+        }
+        return true;
+    }
+
+    private void updatePickerDrag(double mouseX, double mouseY) {
+        if (!pickerOpen()) {
+            return;
+        }
+        float px = pickerX;
+        float py = pickerY;
+        switch (pickerDrag) {
+            case 0 -> {
+                float sx = px + 10;
+                float sy = py + 24;
+                float sw = PICKER_W - 20;
+                float sh = 74;
+                pickerSat = clamp01((float) ((mouseX - sx) / sw));
+                pickerVal = 1f - clamp01((float) ((mouseY - sy) / sh));
+                applyPickerHsv();
+            }
+            case 1 -> {
+                float hx = px + 10;
+                float hw = PICKER_W - 20;
+                pickerHue = clamp01((float) ((mouseX - hx) / hw));
+                if (pickerSat < 0.001f && pickerVal < 0.001f) {
+                    pickerSat = 1f;
+                    pickerVal = 1f;
+                }
+                applyPickerHsv();
+            }
+            case 2, 3, 4 -> {
+                int index = pickerDrag - 2;
+                float bx = px + 28;
+                float bw = PICKER_W - 28 - 36;
+                float frac = clamp01((float) ((mouseX - bx) / bw));
+                int value = Math.round(frac * 255f);
+                int r = (pickerColor >> 16) & 0xFF;
+                int g = (pickerColor >> 8) & 0xFF;
+                int b = pickerColor & 0xFF;
+                if (index == 0) {
+                    r = value;
+                } else if (index == 1) {
+                    g = value;
+                } else {
+                    b = value;
+                }
+                setPickerRgb(r, g, b);
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static float clamp01(float v) {
+        return Math.max(0f, Math.min(1f, v));
+    }
+
     // ------------------------------------------------------------------ input
 
     @Override
@@ -1280,6 +1635,9 @@ public class ClickGUI extends Screen {
     }
 
     private boolean onClick(double mouseX, double mouseY, int button) {
+        if (pickerOpen()) {
+            return pickerClick(mouseX, mouseY, button);
+        }
         // Search + close first: they sit in the header, nothing overlaps them.
         float searchY = panelY + 13;
         float closeSize = 26;
@@ -1324,6 +1682,10 @@ public class ClickGUI extends Screen {
 
         if (selected.equals("Themes")) {
             if (mouseY < contentY() || mouseY > contentY() + contentH() - 14) {
+                return true;
+            }
+            if (customAccentHit != null && customAccentHit.inside(mouseX, mouseY)) {
+                openAccentPicker(customAccentHit.x(), customAccentHit.y());
                 return true;
             }
             for (ThemeHit hit : themeHits) {
@@ -1482,6 +1844,8 @@ public class ClickGUI extends Screen {
             } else if (setting instanceof StringSetting text) {
                 editingString = editingString == text ? null : text;
                 searchFocused = false;
+            } else if (setting instanceof ColorSetting color) {
+                openColorPicker(color, row.x() + row.w() + 16, row.y() + row.h() / 2f);
             }
             return true;
         }
@@ -1507,6 +1871,12 @@ public class ClickGUI extends Screen {
     }
 
     private boolean onDrag(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (pickerOpen()) {
+            if (pickerDrag >= 0) {
+                updatePickerDrag(mouseX, mouseY);
+            }
+            return true;
+        }
         if (draggingRadio) {
             applyRadioVolume(mouseX);
             return true;
@@ -1519,6 +1889,10 @@ public class ClickGUI extends Screen {
     }
 
     private boolean onRelease(double mouseX, double mouseY, int button) {
+        if (pickerOpen()) {
+            pickerDrag = -1;
+            return true;
+        }
         draggingRadio = false;
         draggingSlider = false;
         draggingRow = null;
@@ -1546,6 +1920,19 @@ public class ClickGUI extends Screen {
     }
 
     private boolean onChar(char chr, int modifiers) {
+        if (pickerOpen()) {
+            if (pickerHexEdit && pickerHex.length() < 6) {
+                char c = Character.toUpperCase(chr);
+                if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F')) {
+                    pickerHex += c;
+                    if (pickerHex.length() == 6) {
+                        int rgb = Integer.parseInt(pickerHex, 16);
+                        setPickerRgb((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+                    }
+                }
+            }
+            return true;
+        }
         if (editingString != null) {
             // String settings are short identifiers (enchantment ids, sign
             // lines), so the gate is a length cap rather than a whitelist:
@@ -1573,6 +1960,25 @@ public class ClickGUI extends Screen {
     }
 
     private boolean onKey(int keyCode, int scanCode, int modifiers) {
+        if (pickerOpen()) {
+            if (pickerHexEdit) {
+                if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !pickerHex.isEmpty()) {
+                    pickerHex = pickerHex.substring(0, pickerHex.length() - 1);
+                    return true;
+                }
+                if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
+                        || keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                    exitPickerHexEdit();
+                    return true;
+                }
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                closeColorPicker();
+                return true;
+            }
+            return true;
+        }
         if (editingString != null) {
             String value = editingString.get();
             if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {

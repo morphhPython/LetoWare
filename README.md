@@ -10,7 +10,7 @@
     <img src="https://img.shields.io/badge/Minecraft-1.21.11-3C8527?style=for-the-badge&logo=minecraft&logoColor=white" alt="Minecraft 1.21.11">
     <img src="https://img.shields.io/badge/Fabric-0.20.1-DBB69B?style=for-the-badge" alt="Fabric Loader 0.20.1">
     <img src="https://img.shields.io/badge/Java-21-E76F00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21">
-    <img src="https://img.shields.io/badge/version-2.0.3-2FD97A?style=for-the-badge" alt="2.0.3">
+    <img src="https://img.shields.io/badge/version-2.0.4-2FD97A?style=for-the-badge" alt="2.0.4">
     <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-B0413E?style=for-the-badge" alt="All Rights Reserved">
   </p>
 
@@ -22,7 +22,20 @@
 
 ---
 
-## Что нового в 2.0.3
+## Что нового в 2.0.4
+
+- **AttackEffect** — убраны дубли срабатывания: дедупликация по цели (40 мс) в `CombatUtil` и `ClientPlayerInteractionManagerMixin`.
+- **CustomSkin** — рабочий динамический скин через `letoware:custom_skin` без error-текстуры; исправлены вылеты при выборе скина (`SkinPreview`, проверка кэша, очистка при закрытии GUI, дебаунс `SkinPack`).
+- **Emotes** — модель снова стоит вертикально.
+- **HandGlow** — свечение привязано к руке и предмету в первом лице.
+- **HitFX** — срабатывание по пакету урона с дедупликацией fallback-скана.
+- **ShaderHUD** — усилены bloom и wash на панелях, карточках и HUD.
+- **Wings** — крылья пересажены на верхнюю и нижнюю часть спины.
+- **TriggerBot** — возврат спринта пакетом, сброс combo при приземлении/потере цели, release/re-press для 1.9, кулдаун из скорости атаки, LOS для `ThroughGrass`.
+- **3D-модели оружия** — отдельные меши CS:GO AWP и SSG 08 (приклад, оптика, затвор, магазин, сошки, дульный тормоз), пересобранные ножи, выставленный трансформ RIFLE.
+- **RGB-пикер** — палитра для всех `ColorSetting` и кастомного акцента тем: SV-квадрат, тон, R/G/B, hex, пресеты, живое применение.
+
+## 2.0.3
 
 - **Оптимизация рендера** — `EntityCache` (кэш сущностей на кадр), `Visibility` (кэш рейкастов), переписанный `Projection` (матрицы один раз на кадр), облегчённый `Render2D`, кэш траекторий `Predictions`/`Trajectories`, убран `String.format` из подписей. ESP, Chams, Nametags, Tracers, ItemESP, StorageESP, PlayerModel, Wings, HitFX, Capes и CombatUtil переведены на кэши.
 - **AimAssist** — порт легит-ауры из mcgui: режимы Legit/Rage, плавное доведение мыши, FOV/дистанция, фильтры целей, человеческие задержки.
@@ -50,24 +63,24 @@
 | **Профили AC** | селектор только там, где он реально меняет цифры: aura, trigger, Velocity, Speed, Step, Strafe, FastLadder, LongJump, Spider, HitBox, Timer |
 | **Навигация** | Waypoints + AutoWalk до точки, `.wp` команды, маркеры в мире |
 | **Конфиги** | JSON с автосейвом, отдельный файл на каждый профиль |
-| **Запуск** | Windows — один `LetoWareLoader.exe`, Linux — `LetoWare-2.0.3-Linux.tar.gz` с собственным лоадером |
+| **Запуск** | Windows — один `LetoWareLoader.exe`, Linux — `LetoWare-2.0.4-Linux.tar.gz` с собственным лоадером |
 
 ## Скачать
 
 Обе версии работают **без лицензии** — вход по нику, офлайн-аккаунт, никакого входа в Microsoft. Майнкрафт скачивается сам, если игры на машине нет.
 
-**Windows** — один файл `LetoWareLoader.exe`, jar клиента 2.0.3 уже внутри.
+**Windows** — один файл `LetoWareLoader.exe`, jar клиента 2.0.4 уже внутри.
 
 1. Скачай `LetoWareLoader.exe` и запусти.
 2. Впиши ник и ОЗУ (папку можно оставить как есть).
 3. Нажми **LOAD LETOWARE**.
 
-Лоадер сам скачивает JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.3.jar` в `mods`. Запуск идёт офлайн-сессией: ник из поля, `accessToken=0`, UUID считается из ника — как на пиратке. Дальше игра стартует сразу, без стороннего лаунчера.
+Лоадер сам скачивает JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.4.jar` в `mods`. Запуск идёт офлайн-сессией: ник из поля, `accessToken=0`, UUID считается из ника — как на пиратке. Дальше игра стартует сразу, без стороннего лаунчера.
 
-**Linux** — один файл `LetoWare-2.0.3-Linux.tar.gz`.
+**Linux** — один файл `LetoWare-2.0.4-Linux.tar.gz`.
 
 ```bash
-tar -xzf LetoWare-2.0.3-Linux.tar.gz
+tar -xzf LetoWare-2.0.4-Linux.tar.gz
 cd LetoWare
 ./install-linux.sh                 # ник Player
 ./install-linux.sh --nick Steve    # свой ник
@@ -78,7 +91,7 @@ cd LetoWare
 - приватный **Java 21** (Temurin JRE) — если на машине нет подходящей, кладёт в `<папка>/.letoware/jre`, системную не трогает;
 - **Minecraft 1.21.11** напрямую с Mojang: клиентский jar, библиотеки, нативы, все ассеты;
 - **Fabric Loader 0.20.1** и **Fabric API**;
-- **`letoware-2.0.3.jar`** в `mods` (старые `letoware-*.jar` удаляются).
+- **`letoware-2.0.4.jar`** в `mods` (старые `letoware-*.jar` удаляются).
 
 И сразу запускает игру офлайн-сессией: ник из `--nick`, `accessToken=0`, UUID из ника — как на пиратке, без входа в Microsoft. Повторный запуск ничего не качает заново.
 
@@ -91,7 +104,7 @@ cd LetoWare
 ## Установка вручную
 
 1. Установи **Fabric Loader 0.20.1+** для Minecraft **1.21.11**.
-2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-2.0.3.jar` в `.minecraft/mods`.
+2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-2.0.4.jar` в `.minecraft/mods`.
 3. Запусти профиль Fabric.
 
 ## Модули
@@ -203,7 +216,7 @@ cd LetoWare
 ```
 .minecraft/
 ├── mods/
-│   └── letoware-2.0.3.jar
+│   └── letoware-2.0.4.jar
 ├── config/letoware/
 │   ├── configs/<name>.json     модули, бинды, настройки, HUD
 │   ├── themes/                 свои темы JSON
@@ -226,7 +239,7 @@ cd LetoWare
 ```powershell
 # только мод
 .\gradlew.bat build
-# jar: build\libs\letoware-2.0.3.jar
+# jar: build\libs\letoware-2.0.4.jar
 ```
 
 Полная сборка — мод, лоадер и свежий exe в корне:
@@ -247,7 +260,7 @@ cd LetoWare
 
 ```
 LetoWare/
-├── LetoWareLoader.exe          готовый лоадер, jar 2.0.3 вшит внутрь
+├── LetoWareLoader.exe          готовый лоадер, jar 2.0.4 вшит внутрь
 ├── assets/logo.svg             логотип
 ├── build.gradle                Gradle + Loom 1.19.6
 ├── gradle.properties           версии MC / yarn / loader / API

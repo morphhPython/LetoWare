@@ -97,8 +97,11 @@ public class Wings extends Module {
             double forwardZ = Math.cos(yaw);
             double rightX = Math.cos(yaw);
             double rightZ = Math.sin(yaw);
-            Vec3d shoulder = pos.add(0, root + 1.1, 0)
-                    .add(-forwardX * 0.18, 0, -forwardZ * 0.18);
+            // Root height is an absolute offset from the feet (default 1.35 is
+            // upper back / shoulder-blade height). The old root+1.1 put the
+            // wings at 2.45, floating above the head.
+            Vec3d shoulder = pos.add(0, root, 0)
+                    .add(-forwardX * 0.20, 0, -forwardZ * 0.20);
 
             for (int side = -1; side <= 1; side += 2) {
                 drawWing(shoulder, rightX * side, rightZ * side, forwardX, forwardZ,
@@ -146,8 +149,11 @@ public class Wings extends Module {
         for (int i = 0; i + 1 < tips.length; i++) {
             Render3D.line(tips[i], tips[i + 1], edge);
         }
-        // Trailing edge back to the body closes the membrane.
-        Render3D.line(tips[tips.length - 1], shoulder.add(0, -0.35, 0), edge);
+        // Trailing edge back to the lower back closes the membrane. Anchor it
+        // at the same behind-the-back depth as the shoulder root so the wing
+        // stays attached to the torso instead of hanging in front of it.
+        Vec3d lowerBack = shoulder.add(-forwardX * 0.04, -0.42, -forwardZ * 0.04);
+        Render3D.line(tips[tips.length - 1], lowerBack, edge);
 
         if (shape == Style.DEMON) {
             // Claw spikes: short lines past every other tip.

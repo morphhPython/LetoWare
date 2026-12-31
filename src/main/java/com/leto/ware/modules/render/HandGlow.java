@@ -2,14 +2,18 @@ package com.leto.ware.modules.render;
 
 import com.leto.ware.module.Category;
 import com.leto.ware.module.Module;
+import com.leto.ware.render.Projection;
 import com.leto.ware.render.Render2D;
 import com.leto.ware.setting.BoolSetting;
 import com.leto.ware.setting.ColorSetting;
 import com.leto.ware.setting.EnumSetting;
 import com.leto.ware.setting.NumberSetting;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.Camera;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.registry.Registries;
 
 /**
@@ -56,6 +60,35 @@ public class HandGlow extends Module {
         int h = mc.getWindow().getScaledHeight();
         float cx = w * 0.83f;
         float cy = h * 0.80f;
+        if (mc.gameRenderer != null && mc.gameRenderer.getCamera() != null) {
+            Camera camera = mc.gameRenderer.getCamera();
+            // Anchor to the actual first-person hand: the right hand sits in
+            // view space forward of the eye, to the right and below. Project
+            // that world point through the live camera so the glow follows the
+            // hand when FOV/aspect ratio changes instead of sitting in a fixed
+            // screen corner.
+            float yaw = (float) Math.toRadians(camera.getYaw());
+            float pitch = (float) Math.toRadians(camera.getPitch());
+            float cosYaw = MathHelper.cos(yaw);
+            float sinYaw = MathHelper.sin(yaw);
+            float cosPitch = MathHelper.cos(pitch);
+            float sinPitch = MathHelper.sin(pitch);
+            Vec3d forward = new Vec3d(-sinYaw * cosPitch, -sinPitch, cosYaw * cosPitch);
+            Vec3d right = new Vec3d(-cosYaw, 0, -sinYaw);
+            Vec3d up = new Vec3d(-sinYaw * sinPitch, cosPitch, cosYaw * sinPitch);
+            boolean offHand = mc.player.getOffHandStack().isEmpty()
+                    ? false : mc.player.getActiveHand() == net.minecraft.util.Hand.OFF_HAND;
+            float side = offHand ? -1f : 1f;
+            Vec3d hand = camera.getCameraPos()
+                    .add(forward.multiply(0.62))
+                    .add(right.multiply(0.46 * side))
+                    .add(up.multiply(-0.40));
+            Projection.Screen screen = Projection.of(hand);
+            if (screen.visible()) {
+                cx = screen.x();
+                cy = screen.y();
+            }
+        }
         double seconds = (System.currentTimeMillis() % 3_600_000L) / 1000.0;
         double t = seconds * gradientSpeed.value();
         int from = colorFrom.argb();
@@ -63,7 +96,8 @@ public class HandGlow extends Module {
         int[] palette = palette(from, to, t);
         int base = palette[0];
 
-        float r = radius.floatValue();
+        float scale = Math.max(0.55f, Math.min(1.8f, h / 720f));
+        float r = radius.floatValue() * scale;
         int layers = 6;
         for (int i = layers - 1; i >= 0; i--) {
             float f = (i + 1) / (float) layers;

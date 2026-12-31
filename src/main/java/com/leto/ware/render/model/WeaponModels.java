@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class WeaponModels {
 
-    public enum Kind {KNIFE, BOW, SPEAR, MACE, AXE}
+    public enum Kind {KNIFE, BOW, RIFLE, SPEAR, MACE, AXE}
 
     // Metals and materials.
     private static final int STEEL = 0xFFCBD4DE;
@@ -205,38 +205,41 @@ public final class WeaponModels {
         if (k.handleStyle == 1) {
             // Butterfly: two split handles, slightly splayed.
             for (int side = -1; side <= 1; side += 2) {
-                b.box(side > 0 ? 0.008f : -0.052f, y0, hStart, side > 0 ? 0.052f : -0.008f, y1, -0.04f,
-                        k.handleColor);
-                b.box(side > 0 ? 0.010f : -0.050f, y0 - 0.004f, -0.04f, side > 0 ? 0.050f : -0.010f,
-                        y1 + 0.004f, -0.015f, k.wrapColor);
+                float bx0 = side > 0 ? 0.008f : -0.058f;
+                float bx1 = side > 0 ? 0.058f : -0.008f;
+                b.box(bx0, y0, hStart, bx1, y1, -0.035f, k.handleColor);
+                b.box(bx0 + 0.003f, y0 - 0.004f, -0.035f, bx1 - 0.003f, y1 + 0.004f, -0.012f,
+                        k.wrapColor);
                 for (int i = 0; i < 4; i++) {
-                    float z = hStart + 0.06f + i * 0.06f;
-                    b.boxCentered(side * 0.028f, 0f, z, 0.036f, 0.010f, 0.018f, k.accent);
+                    float z = hStart + 0.055f + i * 0.055f;
+                    b.boxCentered((bx0 + bx1) * 0.5f, 0f, z, 0.036f, 0.010f, 0.016f, k.accent);
                 }
+                b.boxCentered((bx0 + bx1) * 0.5f, 0f, hStart + 0.005f, 0.040f, (y1 - y0) + 0.008f,
+                        0.020f, k.accent);
             }
             // Pivot pins.
-            b.ringZ(0f, 0f, -0.02f, 0.024f, 0.010f, k.accent, 8);
+            b.ringZ(0f, 0f, -0.02f, 0.026f, 0.008f, k.accent, 10);
         } else if (k.handleStyle == 2) {
-            // Skeleton: outer rails with cut-out holes and pins.
+            // Skeleton: outer rails with cut-outs and pins.
             b.box(x0, y0, hStart, x1, y0 + 0.014f, 0f, k.handleColor);
             b.box(x0, y1 - 0.014f, hStart, x1, y1, 0f, k.handleColor);
             for (int i = 0; i < 3; i++) {
-                float z = hStart + 0.03f + i * 0.085f;
-                b.box(x0, y0, z, x1, y1, z + 0.032f, k.handleColor);
+                float z = hStart + 0.025f + i * 0.085f;
+                b.box(x0, y0, z, x1, y1, z + 0.030f, k.handleColor);
             }
-            b.boxCentered(0f, 0f, hStart + 0.08f, 0.020f, 0.050f, 0.016f, k.accent);
-            b.boxCentered(0f, 0f, hStart + 0.17f, 0.020f, 0.050f, 0.016f, k.accent);
+            b.boxCentered(0f, 0f, hStart + 0.075f, 0.020f, 0.050f, 0.016f, k.accent);
+            b.boxCentered(0f, 0f, hStart + 0.165f, 0.020f, 0.050f, 0.016f, k.accent);
         } else {
             b.box(x0, y0, hStart, x1, y1, 0f, k.handleColor);
             // Grip wrap rings along the handle.
-            int rings = Math.max(4, Math.round(k.handleLen / 0.032f));
+            int rings = Math.max(4, Math.round(k.handleLen / 0.034f));
             for (int i = 0; i < rings; i++) {
-                float z = hStart + 0.02f + i * (k.handleLen - 0.03f) / rings;
-                b.ringZ(0f, 0f, z, Math.max(k.handleWidth, k.handleThick) + 0.006f, 0.012f,
+                float z = hStart + 0.022f + i * (k.handleLen - 0.034f) / rings;
+                b.ringZ(0f, 0f, z, Math.max(k.handleWidth, k.handleThick) + 0.004f, 0.011f,
                         i % 2 == 0 ? k.wrapColor : k.handleColor, 8);
             }
             // Pommel.
-            b.box(x0 - 0.008f, y0 - 0.008f, hStart - 0.035f, x1 + 0.008f, y1 + 0.008f, hStart,
+            b.box(x0 - 0.008f, y0 - 0.008f, hStart - 0.032f, x1 + 0.008f, y1 + 0.008f, hStart,
                     k.accent);
         }
 
@@ -250,65 +253,306 @@ public final class WeaponModels {
         float gt = k.guardThick * 0.5f;
         if (k.guardWidth > 0.08f) {
             b.box(-gw, -gt, -0.012f, gw, gt, 0.018f, k.guardColor);
-            b.box(-gw * 0.35f, -gt - 0.008f, -0.028f, gw * 0.35f, gt + 0.008f, 0.026f, k.accent);
+            b.box(-gw * 0.38f, -gt - 0.008f, -0.026f, gw * 0.38f, gt + 0.008f, 0.024f, k.accent);
+            // Quillon tips.
+            b.boxCentered(-gw, 0f, 0.003f, 0.014f, gt * 1.4f, 0.030f, k.accent);
+            b.boxCentered(gw, 0f, 0.003f, 0.014f, gt * 1.4f, 0.030f, k.accent);
         } else {
-            b.box(-0.032f, y0 * 0.8f, -0.024f, 0.032f, y1 * 0.8f, 0.012f, k.guardColor);
+            b.box(-0.032f, y0 * 0.8f, -0.022f, 0.032f, y1 * 0.8f, 0.012f, k.guardColor);
         }
 
-        // Blade profile along +Z. Width tapers toward the tip, with optional
-        // belly (recurve width in the middle) and curve (swept point).
-        int sections = 12;
+        // Blade profile along +Z. Width is built from a spine line and a cutting
+        // edge line so single-edge blades keep a straight spine and a curved
+        // belly instead of tapering symmetrically like a fence post.
+        int sections = 18;
         float[][] stations = new float[sections + 1][];
+        float[][] edgeStations = new float[sections + 1][];
+        float[][] edgeBack = k.doubleEdge ? new float[sections + 1][] : null;
         for (int i = 0; i <= sections; i++) {
             float t = i / (float) sections;
             float z = 0.02f + t * k.bladeLen;
-            float w;
+            float curve = k.curve * t * t;
+            float cx;
+            float hw;
             if (k.doubleEdge) {
-                w = k.bladeWidth * (t < 0.72f ? 1.0f : Math.max(0.02f, 1.0f - (t - 0.72f) / 0.28f));
+                float taper = t > 0.68f
+                        ? (float) Math.pow(Math.max(0f, 1f - (t - 0.68f) / 0.32f), 0.72f)
+                        : 1f;
+                float base = Math.min(1f, 0.55f + t * 2.4f);
+                hw = Math.max(0.002f, (k.bladeWidth * base
+                        + k.belly * 0.5f * (float) Math.sin(Math.PI * t)) * taper);
+                cx = curve;
             } else {
-                // Single edge: spine stays straight, belly pushes the cutting edge.
-                float base = k.bladeWidth;
-                if (t > 0.66f) {
-                    base *= Math.max(0.015f, 1.0f - (t - 0.66f) / 0.34f);
-                }
+                float spine = curve - k.bladeWidth;
                 if (k.clipPoint && t > 0.55f) {
-                    base *= Math.max(0.15f, 1.0f - (t - 0.55f) * 0.9f);
+                    float u = Math.min(1f, (t - 0.55f) / 0.45f);
+                    spine += k.bladeWidth * (1f - (1f - u) * (1f - u)) * 0.85f;
                 }
-                w = base;
+                float tipStart = k.clipPoint ? 0.60f : 0.68f;
+                float taper = t > tipStart
+                        ? (float) Math.pow(Math.max(0f, 1f - (t - tipStart) / (1f - tipStart)), 0.70f)
+                        : 1f;
+                float width = k.bladeWidth * 2f * taper
+                        + k.belly * (float) Math.sin(Math.PI * t) * 0.55f;
+                width = Math.max(0.003f, width);
+                cx = spine + width * 0.5f;
+                hw = width * 0.5f;
             }
-            if (k.belly > 0f) {
-                w += k.belly * (float) Math.sin(Math.PI * Math.min(1.0, t * 1.15f)) * 0.30f;
+            float thickFactor = t > 0.84f ? Math.max(0.10f, 1f - (t - 0.84f) / 0.16f * 0.90f) : 1f;
+            float thick = Math.max(0.0015f, k.bladeThick * thickFactor);
+            stations[i] = new float[]{z, hw, thick, cx, 0f};
+            float strip = Math.max(0.0012f, hw * 0.22f);
+            float stripT = Math.max(0.0010f, thick * 0.55f);
+            if (k.doubleEdge) {
+                edgeStations[i] = new float[]{z + 0.0005f, strip, stripT, cx + hw - strip, 0f};
+                edgeBack[i] = new float[]{z + 0.0005f, strip, stripT, cx - hw + strip, 0f};
+            } else {
+                edgeStations[i] = new float[]{z + 0.0005f, strip, stripT, cx + hw - strip, 0f};
             }
-            float thick = k.bladeThick * (t > 0.82f ? Math.max(0.12f, 1.0f - (t - 0.82f) / 0.18f * 0.9f) : 1.0f);
-            float cx = k.curve * t * t;
-            float cy = k.tipDrop * t * t;
-            stations[i] = new float[]{z, Math.max(0.002f, w), Math.max(0.002f, thick), cx, cy};
         }
         b.sweep(stations, k.bladeColor);
-
-        // Bright cutting edge strip (thin, along the lower edge) gives the metal
-        // read that a single flat colour loses at arm's length.
-        float[][] edgeStations = new float[sections + 1][];
-        for (int i = 0; i <= sections; i++) {
-            float[] s = stations[i];
-            float t = i / (float) sections;
-            float w = s[1];
-            edgeStations[i] = new float[]{s[0] + 0.001f, Math.max(0.0015f, w * 0.24f),
-                    Math.max(0.0012f, s[2] * 0.55f), s[3], s[4] - w * 0.80f};
-        }
         b.sweep(edgeStations, k.edgeColor);
+        if (k.doubleEdge && edgeBack != null) {
+            b.sweep(edgeBack, k.edgeColor);
+        }
 
         if (k.serrated) {
-            int teeth = 7;
+            int teeth = 9;
             for (int i = 0; i < teeth; i++) {
-                float z = 0.10f + i * k.bladeLen * 0.065f;
-                b.box(-k.bladeWidth - 0.010f, -k.bladeThick * 0.35f, z,
-                        -k.bladeWidth + 0.010f, k.bladeThick * 0.35f, z + 0.028f, k.edgeColor);
+                float t = 0.10f + (i + 0.5f) / teeth * 0.48f;
+                int idx = Math.max(0, Math.min(sections, Math.round(t * sections)));
+                float[] s = stations[idx];
+                float edgeX = s[3] + s[1];
+                float z = s[0] - 0.011f;
+                b.box(edgeX - 0.020f, -s[2] * 0.95f, z, edgeX + 0.006f, s[2] * 0.95f, z + 0.020f,
+                        k.edgeColor);
             }
         }
         if (k.bladeColor != STEEL && k.bladeColor != GOLD) {
             b.boxCentered(0f, k.bladeThick + 0.004f, 0.10f, 0.030f, 0.008f, 0.06f, k.accent);
         }
+        return b.build();
+    }
+
+    // ------------------------------------------------------------------ sniper rifles
+
+    /**
+     * CS:GO-style AWP / SSG 08 (Scout) viewmodels for the bow slot. The two
+     * styles used to reuse the recurve bow mesh with a tiny scope tube added;
+     * those are now dedicated rifle geometry with stock, receiver, barrel,
+     * muzzle brake, magazine, bolt handle and a full scope assembly.
+     */
+    public static ModelMesh sniper(SkinPack.Bow style) {
+        return CACHE.computeIfAbsent("sniper:" + style,
+                k -> style == SkinPack.Bow.SCOUT ? buildScout() : buildAwp());
+    }
+
+    private static ModelMesh buildAwp() {
+        ModelMesh.Builder b = ModelMesh.builder();
+        final int body = 0xFF4C5B3A;
+        final int bodyDark = 0xFF303A26;
+        final int bodyLight = 0xFF6F7F52;
+        final int metal = 0xFF2C3336;
+        final int metalLight = 0xFF5D666B;
+        final int metalDark = 0xFF121617;
+        final int sc = 0xFF111513;
+        final int scRing = 0xFF2C3431;
+        final int lens = 0xFF6FB9DA;
+        final int lensDark = 0xFF10212A;
+        final int pad = 0xFF1B1E1A;
+        final int mark = 0xFFC8A64E;
+
+        // Stock: butt pad, main body, raised cheek rest and thumbhole inset.
+        b.box(-0.058f, -0.150f, -0.690f, 0.058f, 0.070f, -0.625f, pad);
+        b.box(-0.052f, -0.125f, -0.630f, 0.052f, 0.055f, -0.340f, body);
+        b.box(-0.046f, 0.030f, -0.575f, 0.046f, 0.098f, -0.290f, bodyDark);
+        b.box(-0.048f, 0.096f, -0.560f, 0.048f, 0.106f, -0.300f, bodyLight);
+        b.box(-0.053f, -0.070f, -0.380f, 0.053f, 0.030f, -0.205f, metalDark);
+        b.box(-0.053f, 0.020f, -0.625f, 0.053f, 0.048f, -0.380f, body);
+        // Grip.
+        b.box(-0.038f, -0.235f, -0.155f, 0.038f, -0.030f, -0.070f, bodyDark);
+        b.box(-0.040f, -0.240f, -0.158f, 0.040f, -0.215f, -0.068f, pad);
+        for (int i = 0; i < 3; i++) {
+            float z = -0.135f + i * 0.024f;
+            b.box(-0.040f, -0.195f, z, 0.040f, -0.175f, z + 0.010f, bodyLight);
+        }
+        // Trigger guard and trigger.
+        b.box(-0.028f, -0.105f, -0.085f, 0.028f, -0.092f, 0.045f, metal);
+        b.box(-0.024f, -0.092f, 0.035f, 0.024f, -0.050f, 0.050f, metal);
+        b.box(-0.005f, -0.090f, -0.020f, 0.005f, -0.045f, -0.008f, metalLight);
+
+        // Receiver with ejection port and rail.
+        b.box(-0.047f, -0.060f, -0.250f, 0.047f, 0.072f, 0.300f, body);
+        b.box(-0.050f, 0.000f, -0.060f, 0.050f, 0.052f, 0.260f, bodyDark);
+        b.box(0.049f, 0.018f, 0.065f, 0.052f, 0.058f, 0.205f, metalLight);
+        b.box(0.051f, 0.024f, 0.075f, 0.054f, 0.048f, 0.180f, metalDark);
+        b.box(-0.021f, 0.070f, -0.235f, 0.021f, 0.090f, 0.340f, metal);
+        for (int i = 0; i < 7; i++) {
+            float z = -0.195f + i * 0.075f;
+            b.box(-0.023f, 0.090f, z, 0.023f, 0.096f, z + 0.030f, metalLight);
+        }
+        // Bolt handle on the right side.
+        b.segment(new Vector3f(0.050f, 0.030f, 0.145f), new Vector3f(0.110f, 0.002f, 0.100f),
+                0.012f, 0.012f, metalLight);
+        b.boxCentered(0.117f, -0.003f, 0.094f, 0.034f, 0.034f, 0.034f, metal);
+        b.boxCentered(0.117f, -0.003f, 0.112f, 0.022f, 0.022f, 0.012f, metalLight);
+
+        // Magazine and floor plate.
+        b.box(-0.036f, -0.190f, 0.030f, 0.036f, -0.052f, 0.175f, metalDark);
+        b.box(-0.040f, -0.205f, 0.040f, 0.040f, -0.180f, 0.165f, metal);
+        b.box(-0.038f, -0.110f, 0.045f, 0.038f, -0.092f, 0.165f, metalLight);
+
+        // Barrel shroud, long barrel and slotted muzzle brake.
+        b.box(-0.034f, 0.006f, 0.290f, 0.034f, 0.066f, 0.455f, body);
+        b.box(-0.030f, 0.012f, 0.445f, 0.030f, 0.058f, 0.505f, bodyDark);
+        b.segment(new Vector3f(0f, 0.035f, 0.480f), new Vector3f(0f, 0.035f, 1.020f),
+                0.021f, 0.021f, metal);
+        b.segment(new Vector3f(0f, 0.058f, 0.490f), new Vector3f(0f, 0.058f, 0.985f),
+                0.008f, 0.006f, metalLight);
+        b.segment(new Vector3f(0f, 0.035f, 1.010f), new Vector3f(0f, 0.035f, 1.140f),
+                0.032f, 0.032f, metal);
+        b.box(-0.038f, 0.010f, 1.028f, 0.038f, 0.060f, 1.046f, metalDark);
+        b.box(-0.038f, 0.010f, 1.064f, 0.038f, 0.060f, 1.082f, metalDark);
+        b.box(-0.038f, 0.010f, 1.100f, 0.038f, 0.060f, 1.118f, metalDark);
+        b.box(-0.026f, 0.016f, 1.132f, 0.026f, 0.054f, 1.146f, metalDark);
+
+        // Folded bipod under the barrel.
+        b.box(-0.020f, -0.010f, 0.815f, 0.020f, 0.020f, 0.875f, metal);
+        b.segment(new Vector3f(-0.012f, -0.004f, 0.840f), new Vector3f(-0.044f, -0.032f, 0.610f),
+                0.008f, 0.008f, metal);
+        b.segment(new Vector3f(0.012f, -0.004f, 0.840f), new Vector3f(0.044f, -0.032f, 0.610f),
+                0.008f, 0.008f, metal);
+        b.boxCentered(-0.044f, -0.032f, 0.602f, 0.026f, 0.026f, 0.026f, metalLight);
+        b.boxCentered(0.044f, -0.032f, 0.602f, 0.026f, 0.026f, 0.026f, metalLight);
+
+        // Scope: tube, ocular bell, objective bell, lenses, mounts, turrets.
+        final float sy = 0.158f;
+        b.segment(new Vector3f(0f, sy, -0.080f), new Vector3f(0f, sy, 0.440f), 0.036f, 0.036f, sc);
+        b.segment(new Vector3f(0f, sy, -0.185f), new Vector3f(0f, sy, -0.070f), 0.050f, 0.050f, sc);
+        b.segment(new Vector3f(0f, sy, -0.075f), new Vector3f(0f, sy, -0.045f), 0.042f, 0.042f, scRing);
+        b.segment(new Vector3f(0f, sy, 0.430f), new Vector3f(0f, sy, 0.485f), 0.046f, 0.046f, scRing);
+        b.segment(new Vector3f(0f, sy, 0.480f), new Vector3f(0f, sy, 0.590f), 0.055f, 0.055f, sc);
+        b.segment(new Vector3f(0f, sy, 0.585f), new Vector3f(0f, sy, 0.610f), 0.058f, 0.058f, scRing);
+        // Front and rear lenses.
+        b.box(-0.048f, sy - 0.048f, 0.612f, 0.048f, sy + 0.048f, 0.620f, lens);
+        b.box(-0.036f, sy - 0.036f, 0.620f, 0.036f, sy + 0.036f, 0.624f, lensDark);
+        b.box(-0.040f, sy - 0.040f, -0.194f, 0.040f, sy + 0.040f, -0.186f, lens);
+        b.box(-0.030f, sy - 0.030f, -0.198f, 0.030f, sy + 0.030f, -0.194f, lensDark);
+        // Mount rings and bases.
+        for (float z : new float[]{0.020f, 0.320f}) {
+            b.box(-0.044f, sy - 0.045f, z - 0.022f, 0.044f, sy + 0.045f, z + 0.022f, scRing);
+            b.box(-0.026f, 0.076f, z - 0.018f, 0.026f, sy - 0.020f, z + 0.018f, metal);
+            b.box(-0.014f, 0.090f, z - 0.026f, 0.014f, 0.100f, z + 0.026f, metalLight);
+        }
+        // Elevation and windage turrets.
+        b.boxCentered(0f, sy + 0.055f, 0.215f, 0.038f, 0.034f, 0.038f, scRing);
+        b.boxCentered(0f, sy + 0.074f, 0.215f, 0.022f, 0.012f, 0.022f, metalLight);
+        b.boxCentered(0.055f, sy, 0.215f, 0.034f, 0.038f, 0.038f, scRing);
+        b.boxCentered(0.074f, sy, 0.215f, 0.012f, 0.022f, 0.022f, metalLight);
+
+        // Tiny markings on the receiver to break up the side face.
+        b.box(-0.0505f, 0.004f, -0.190f, -0.049f, 0.016f, -0.090f, mark);
+        b.box(-0.0505f, 0.032f, -0.170f, -0.049f, 0.040f, -0.110f, metalLight);
+        return b.build();
+    }
+
+    private static ModelMesh buildScout() {
+        ModelMesh.Builder b = ModelMesh.builder();
+        final int body = 0xFFA88E63;
+        final int bodyDark = 0xFF79623E;
+        final int bodyLight = 0xFFCDB88D;
+        final int metal = 0xFF2B3033;
+        final int metalLight = 0xFF60696E;
+        final int metalDark = 0xFF111415;
+        final int sc = 0xFF111513;
+        final int scRing = 0xFF2C3431;
+        final int lens = 0xFF79C1E2;
+        final int lensDark = 0xFF10212A;
+        final int pad = 0xFF26221C;
+
+        // Stock: slim synthetic body with lightening cut-outs and cheek pad.
+        b.box(-0.050f, -0.135f, -0.575f, 0.050f, 0.045f, -0.525f, pad);
+        b.box(-0.045f, -0.110f, -0.530f, 0.045f, 0.045f, -0.230f, body);
+        b.box(-0.040f, 0.030f, -0.500f, 0.040f, 0.085f, -0.255f, bodyDark);
+        b.box(-0.042f, 0.083f, -0.490f, 0.042f, 0.092f, -0.265f, bodyLight);
+        // Receiver starts at -0.23.
+        b.box(-0.046f, -0.052f, -0.235f, 0.046f, 0.064f, 0.265f, body);
+        b.box(-0.049f, 0.006f, -0.070f, 0.049f, 0.046f, 0.230f, bodyDark);
+        // Side cut-out panels (dark recesses read as the Scout's thumbhole).
+        b.box(-0.047f, -0.075f, -0.410f, 0.047f, 0.015f, -0.300f, metalDark);
+        b.box(-0.046f, -0.070f, -0.520f, 0.046f, -0.020f, -0.445f, metalDark);
+        b.box(-0.047f, 0.010f, -0.410f, 0.047f, 0.060f, -0.300f, bodyLight);
+        // Grip.
+        b.box(-0.034f, -0.210f, -0.150f, 0.034f, -0.030f, -0.075f, bodyDark);
+        b.box(-0.036f, -0.215f, -0.152f, 0.036f, -0.192f, -0.072f, pad);
+        for (int i = 0; i < 3; i++) {
+            float z = -0.132f + i * 0.022f;
+            b.box(-0.037f, -0.170f, z, 0.037f, -0.152f, z + 0.010f, bodyLight);
+        }
+        // Trigger guard and trigger.
+        b.box(-0.026f, -0.100f, -0.090f, 0.026f, -0.088f, 0.040f, metal);
+        b.box(-0.022f, -0.088f, 0.030f, 0.022f, -0.048f, 0.044f, metal);
+        b.box(-0.005f, -0.086f, -0.022f, 0.005f, -0.042f, -0.010f, metalLight);
+
+        // Straight magazine ahead of the trigger guard.
+        b.box(-0.030f, -0.175f, 0.040f, 0.030f, -0.048f, 0.120f, metalDark);
+        b.box(-0.034f, -0.188f, 0.046f, 0.034f, -0.168f, 0.114f, metal);
+        b.box(-0.032f, -0.120f, 0.048f, 0.032f, -0.104f, 0.112f, metalLight);
+
+        // Bolt handle and rail.
+        b.box(0.048f, 0.018f, 0.075f, 0.052f, 0.052f, 0.185f, metalLight);
+        b.segment(new Vector3f(0.050f, 0.028f, 0.130f), new Vector3f(0.100f, 0.002f, 0.092f),
+                0.011f, 0.011f, metalLight);
+        b.boxCentered(0.107f, -0.003f, 0.086f, 0.030f, 0.030f, 0.030f, metal);
+        b.box(-0.020f, 0.064f, -0.220f, 0.020f, 0.082f, 0.300f, metal);
+        for (int i = 0; i < 6; i++) {
+            float z = -0.185f + i * 0.078f;
+            b.box(-0.022f, 0.082f, z, 0.022f, 0.088f, z + 0.030f, metalLight);
+        }
+
+        // Long slim fluted barrel with muzzle brake.
+        b.box(-0.030f, 0.008f, 0.255f, 0.030f, 0.058f, 0.380f, body);
+        b.segment(new Vector3f(0f, 0.030f, 0.360f), new Vector3f(0f, 0.030f, 0.845f),
+                0.017f, 0.017f, metal);
+        // Fluting highlights along top/left/right of the barrel.
+        b.segment(new Vector3f(0f, 0.049f, 0.380f), new Vector3f(0f, 0.049f, 0.820f),
+                0.005f, 0.004f, metalLight);
+        b.segment(new Vector3f(-0.017f, 0.030f, 0.380f), new Vector3f(-0.017f, 0.030f, 0.820f),
+                0.004f, 0.005f, metalLight);
+        b.segment(new Vector3f(0.017f, 0.030f, 0.380f), new Vector3f(0.017f, 0.030f, 0.820f),
+                0.004f, 0.005f, metalLight);
+        // Muzzle brake.
+        b.segment(new Vector3f(0f, 0.030f, 0.835f), new Vector3f(0f, 0.030f, 0.935f),
+                0.027f, 0.027f, metal);
+        b.box(-0.032f, 0.006f, 0.850f, 0.032f, 0.054f, 0.864f, metalDark);
+        b.box(-0.032f, 0.006f, 0.882f, 0.032f, 0.054f, 0.896f, metalDark);
+        b.box(-0.022f, 0.014f, 0.928f, 0.022f, 0.046f, 0.940f, metalDark);
+
+        // Integrated folded bipod.
+        b.box(-0.018f, -0.008f, 0.690f, 0.018f, 0.018f, 0.742f, metal);
+        b.segment(new Vector3f(-0.010f, -0.002f, 0.715f), new Vector3f(-0.040f, -0.028f, 0.515f),
+                0.007f, 0.007f, metal);
+        b.segment(new Vector3f(0.010f, -0.002f, 0.715f), new Vector3f(0.040f, -0.028f, 0.515f),
+                0.007f, 0.007f, metal);
+
+        // Short scope assembly.
+        final float sy = 0.140f;
+        b.segment(new Vector3f(0f, sy, -0.020f), new Vector3f(0f, sy, 0.400f), 0.030f, 0.030f, sc);
+        b.segment(new Vector3f(0f, sy, -0.105f), new Vector3f(0f, sy, -0.010f), 0.042f, 0.042f, sc);
+        b.segment(new Vector3f(0f, sy, -0.015f), new Vector3f(0f, sy, 0.010f), 0.035f, 0.035f, scRing);
+        b.segment(new Vector3f(0f, sy, 0.390f), new Vector3f(0f, sy, 0.435f), 0.038f, 0.038f, scRing);
+        b.segment(new Vector3f(0f, sy, 0.430f), new Vector3f(0f, sy, 0.510f), 0.048f, 0.048f, sc);
+        b.segment(new Vector3f(0f, sy, 0.505f), new Vector3f(0f, sy, 0.528f), 0.051f, 0.051f, scRing);
+        b.box(-0.041f, sy - 0.041f, 0.530f, 0.041f, sy + 0.041f, 0.537f, lens);
+        b.box(-0.030f, sy - 0.030f, 0.537f, 0.030f, sy + 0.030f, 0.541f, lensDark);
+        b.box(-0.034f, sy - 0.034f, -0.113f, 0.034f, sy + 0.034f, -0.106f, lens);
+        b.box(-0.026f, sy - 0.026f, -0.116f, 0.026f, sy + 0.026f, -0.113f, lensDark);
+        for (float z : new float[]{0.080f, 0.290f}) {
+            b.box(-0.038f, sy - 0.037f, z - 0.019f, 0.038f, sy + 0.037f, z + 0.019f, scRing);
+            b.box(-0.022f, 0.070f, z - 0.016f, 0.022f, sy - 0.015f, z + 0.016f, metal);
+        }
+        b.boxCentered(0f, sy + 0.048f, 0.185f, 0.032f, 0.030f, 0.032f, scRing);
+        b.boxCentered(0f, sy + 0.064f, 0.185f, 0.018f, 0.010f, 0.018f, metalLight);
         return b.build();
     }
 
