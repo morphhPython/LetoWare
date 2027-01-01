@@ -32,7 +32,8 @@
     "LightmapMixin",
     "EnvironmentAttributeMixin",
     "CloudRendererMixin",
-    "PlayerEntitySpeedMixin"
+    "PlayerEntitySpeedMixin",
+    "MouseMixin"
   ],
   "injectors": {
     "defaultRequire": 0

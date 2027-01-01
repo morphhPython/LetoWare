@@ -307,6 +307,8 @@ public class ClickGUI extends Screen {
         Render2D.text(ctx, "leto", x + 32, y + 2, palette.text());
         Render2D.text(ctx, "ware", x + 32 + Render2D.textWidth("leto"), y + 2, palette.accent());
         Render2D.label(ctx, "1.21.11  v" + LetoWare.VERSION, x + 32, y + 13, palette.textMuted());
+        Render2D.textRight(ctx, com.leto.ware.bypass.Bypass.profile().label(),
+                x + SIDEBAR_WIDTH - 42, y + 13, palette.accent());
 
         float cy = y + 46;
         Render2D.label(ctx, "browse", x + 2, cy, palette.textMuted());
@@ -2042,6 +2044,10 @@ public class ClickGUI extends Screen {
                 }
                 return true;
             }
+        }
+        if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && keyCode == GLFW.GLFW_KEY_F) {
+            searchFocused = true;
+            return true;
         }
         if (keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT || keyCode == GLFW.GLFW_KEY_ESCAPE) {
             close();

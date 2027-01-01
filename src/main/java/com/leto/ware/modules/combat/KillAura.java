@@ -3,6 +3,7 @@ package com.leto.ware.modules.combat;
 import com.leto.ware.bypass.Bypass;
 import com.leto.ware.bypass.Clicker;
 import com.leto.ware.bypass.GcdFix;
+import com.leto.ware.bypass.NeuroAim;
 import com.leto.ware.bypass.Reach;
 import com.leto.ware.bypass.ServerProfile;
 import com.leto.ware.module.Category;
@@ -38,6 +39,9 @@ import java.util.List;
 public class KillAura extends Module {
 
     public enum Rotation {Silent, Client, None}
+
+    /** Rotation model: the original velocity ramp, or the neuro-style stream. */
+    public enum AimStyle {Neuro, Smooth}
 
     private enum Sort {Distance, Health, Angle}
 
@@ -114,8 +118,13 @@ public class KillAura extends Module {
     private final NumberSetting smoothing = number("Smoothing", "Higher ramps the turn in and out longer.", 4.0, 0.0, 10.0, 0.1);
     private final NumberSetting chargeFloor = number("Charge", "1.9 mode: minimum attack cooldown before a swing.", 0.93, 0.5, 1.0, 0.01);
     private final NumberSetting spread = number("Spread", "Aim point spread inside the hitbox.", 0.35, 0.0, 1.0, 0.05);
+    private final NumberSetting sway = number("Sway",
+            "Neuro style: slow sine sway around the target while on it (deg/tick), defeats stationary-aim checks.",
+            0.35, 0.0, 2.0, 0.05, " deg");
 
     private final EnumSetting<Rotation> rotations = mode("Rotations", "How the aim is applied.", Rotation.Silent);
+    private final EnumSetting<AimStyle> aimStyle = mode("Aim style",
+            "Neuro: distance-scaled gain, breath tremor, GCD, MX 280 deg yaw cap. Smooth: constant ramp.", AimStyle.Neuro);
     private final EnumSetting<Sort> sort = mode("Priority", "Target ordering.", Sort.Distance);
     private final EnumSetting<Point> point = mode("Aim point", "Fixed spot on the body the aura holds.", Point.Body);
     private final EnumSetting<Humanizer> humanizer = mode("Humanizer", "Reaction and dropped swings.", Humanizer.Normal);
@@ -134,14 +143,31 @@ public class KillAura extends Module {
     private final BoolSetting cooldownGate = bool("Cooldown gate", "1.8 mode: never swing below the server floor.", true);
     private final BoolSetting sprintReset = bool("Sprint reset", "Send the stop-sprint packet a server expects.", true);
     private final BoolSetting angleCheck = bool("Look check", "Only hit when the sent rotation touches the box.", true);
-    private final BoolSetting releaseUse = bool("Release use", "Stop using an item before the swing.", true);
+    private final BoolSetting pauseOnUse = bool("Pause on use",
+            "Hold swings while eating, shielding or using any item - Grim cancels the use on every accepted hit.", true);
+    private final BoolSetting releaseUse = bool("Release use",
+            "Legacy alternative to Pause on use: stop using the item right before the swing.", false);
     private final BoolSetting sticky = bool("Sticky", "Keep the current target until a better one is clearly closer.", true);
     private final BoolSetting shieldBreaker = bool("Shield breaker",
             "Switch to the best axe when the target is blocking with a shield, then restore the slot.", true);
+    private final BoolSetting smoothRelease = bool("Smooth release",
+            "When the target is lost, walk the silent look back to the real crosshair instead of snapping.", true);
+    private final NumberSetting hitHold = number("Hit hold",
+            "Keep the look parked on the last target this long after it drops - FunAC flags an aura that snaps back the tick a hit lands.",
+            120, 0, 600, 10, "ms");
 
     private final SmoothAim aim = new SmoothAim();
+    private final NeuroAim neuro = new NeuroAim();
     private final GcdFix gcd = new GcdFix();
     private final Clicker clicker = new Clicker();
+
+    /** Silent-look position last sent to the server, for the smooth release walk. */
+    private float lastSentYaw = Float.NaN;
+    private float lastSentPitch = Float.NaN;
+    private boolean retreating;
+    private float retreatYaw;
+    private float retreatPitch;
+    private long lastTargetSeen;
 
     private LivingEntity target;
     private LivingEntity lastTarget;
@@ -169,7 +195,11 @@ public class KillAura extends Module {
     public void onEnable() {
         if (player() != null) {
             aim.seed(player().getYaw(), player().getPitch());
+            neuro.seed(player().getYaw(), player().getPitch());
         }
+        lastSentYaw = Float.NaN;
+        lastSentPitch = Float.NaN;
+        retreating = false;
         clicker.reset();
     }
 
@@ -178,6 +208,10 @@ public class KillAura extends Module {
         target = null;
         spot = null;
         aim.release();
+        neuro.release();
+        retreating = false;
+        lastSentYaw = Float.NaN;
+        lastSentPitch = Float.NaN;
         clicker.reset();
         restoreShieldSlot();
         if (mc.options.useKey.isPressed()) {
@@ -274,7 +308,10 @@ public class KillAura extends Module {
         if (candidates.isEmpty()) {
             target = null;
             spot = null;
-            aim.release();
+            if (System.currentTimeMillis() - lastTargetSeen < hitHold.value()) {
+                return;
+            }
+            tickRetreat(server);
             restoreShieldSlot();
             if (autoBlock.value() && mc.options.useKey.isPressed()) {
                 mc.options.useKey.setPressed(false);
@@ -282,32 +319,58 @@ public class KillAura extends Module {
             return;
         }
 
+        if (retreating) {
+            // Re-acquired mid-walk: continue the rotation stream from where the
+            // server last saw the crosshair instead of jumping back to the
+            // player's real yaw.
+            aim.seed(retreatYaw, retreatPitch);
+            neuro.seed(retreatYaw, retreatPitch);
+            retreating = false;
+        }
+
         target = choose(candidates);
         long now = System.currentTimeMillis();
+        lastTargetSeen = now;
 
         Human human = new Human(humanizer.get());
 
         float[] sent;
         if (rotations.is(Rotation.None)) {
             aim.release();
+            neuro.release();
+            retreating = false;
             sent = new float[]{player().getYaw(), player().getPitch()};
         } else {
-            if (!aim.seeded()) {
-                aim.seed(player().getYaw(), player().getPitch());
-            }
-            float[] want = anglesTo(target);
-            // A turn larger than the profile ceiling is a rotation flag on its
-            // own: the aim speed setting cannot be allowed to outrun it.
             double turn = aimSpeed.value();
             float rotationCap = server.rotationCap();
             if (rotationCap > 0f) {
                 turn = Math.min(turn, rotationCap);
             }
-            sent = aim.step(want[0], want[1], turn, smoothing.value(),
-                    true, gcd, gcdFix.value());
+            if (aimStyle.is(AimStyle.Neuro)) {
+                if (!neuro.seeded()) {
+                    neuro.seed(player().getYaw(), player().getPitch());
+                }
+                float yawCap = switch (server) {
+                    case SPOOKYTIME -> 280f;
+                    case FUNTIME, DEXLAND, POLAR, GRIM -> 300f;
+                    default -> 320f;
+                };
+                float jitter = (float) Math.max(0.0, Math.min(1.0, smoothing.value() / 6.0));
+                sent = neuro.step(target, bodyPoint(target), (float) turn, yawCap,
+                        (float) (rotationCap > 0f ? rotationCap : 0f), jitter, sway.floatValue(), gcdFix.value());
+            } else {
+                if (!aim.seeded()) {
+                    aim.seed(player().getYaw(), player().getPitch());
+                }
+                float[] want = anglesTo(target);
+                sent = aim.step(want[0], want[1], turn, smoothing.value(),
+                        true, gcd, gcdFix.value());
+            }
 
             if (rotations.is(Rotation.Silent)) {
                 Packets.sendLook(sent[0], sent[1], player().isOnGround());
+                lastSentYaw = sent[0];
+                lastSentPitch = sent[1];
             } else {
                 player().setYaw(sent[0]);
                 player().setPitch(sent[1]);
@@ -364,6 +427,10 @@ public class KillAura extends Module {
             return;
         }
 
+        if (pauseOnUse.value() && player().isUsingItem()) {
+            return;
+        }
+
         boolean modern = pvp.is(Pvp.Modern);
         float charge = player().getAttackCooldownProgress(0.5f);
 
@@ -410,6 +477,65 @@ public class KillAura extends Module {
     }
 
     /**
+     * Smooth release: after the last target is gone the server still has the
+     * silent look on the old body. Walking it back to the real crosshair over a
+     * few ticks avoids the single-tick snap that an AimModulo360 / rotation
+     * check reads as an aura turning off.
+     */
+    private void tickRetreat(ServerProfile server) {
+        if (!rotations.is(Rotation.Silent) || !smoothRelease.value()
+                || Float.isNaN(lastSentYaw) || player() == null) {
+            retreating = false;
+            aim.release();
+            neuro.release();
+            lastSentYaw = Float.NaN;
+            lastSentPitch = Float.NaN;
+            return;
+        }
+        if (!retreating) {
+            retreating = true;
+            retreatYaw = lastSentYaw;
+            retreatPitch = lastSentPitch;
+        }
+
+        float wantYaw = player().getYaw();
+        float wantPitch = player().getPitch();
+        double dYaw = Rotations.delta(retreatYaw, wantYaw);
+        double dPitch = Rotations.delta(retreatPitch, wantPitch);
+        double err = Math.sqrt(dYaw * dYaw + dPitch * dPitch);
+        if (err < 0.75 || rotProjectionStale()) {
+            retreating = false;
+            aim.release();
+            neuro.release();
+            lastSentYaw = Float.NaN;
+            lastSentPitch = Float.NaN;
+            return;
+        }
+
+        float cap = server.rotationCap();
+        double maxStep = cap > 0f ? Math.min(cap, 9.0) : 9.0;
+        double step = Math.min(maxStep, Math.max(0.8, err * 0.30));
+        double f = Math.min(1.0, step / err);
+        float nextYaw = Rotations.wrap((float) (retreatYaw + dYaw * f));
+        float nextPitch = (float) Math.max(-90f, Math.min(90f, retreatPitch + dPitch * f));
+        if (gcdFix.value()) {
+            gcd.refresh();
+            nextYaw = gcd.yaw(retreatYaw, nextYaw);
+            nextPitch = gcd.pitch(retreatPitch, nextPitch);
+        }
+        retreatYaw = nextYaw;
+        retreatPitch = nextPitch;
+        Packets.sendLook(retreatYaw, retreatPitch, player().isOnGround());
+        lastSentYaw = retreatYaw;
+        lastSentPitch = retreatPitch;
+    }
+
+    /** The player moved the real mouse far enough that a slow walk is pointless. */
+    private boolean rotProjectionStale() {
+        return player() == null || player().isDead();
+    }
+
+    /**
      * Sticky selection: the held target stays until it dies or leaves range,
      * and a switch only happens when the new one is meaningfully better.
      */
@@ -435,8 +561,9 @@ public class KillAura extends Module {
                 long high = Math.max(low, human.reactionMax());
                 reactionDelay = low + (long) (Math.random() * (high - low));
                 reaction.reset();
-                aim.release();
                 // A new body needs a new point: the old one belongs to the old box.
+                // The rotation stream keeps running so the turn between targets
+                // stays continuous instead of snapping back to the player yaw.
                 spot = null;
             }
             lastSwitch = now;
@@ -487,6 +614,7 @@ public class KillAura extends Module {
             Criticals.force(entity);
         }
         CombatUtil.attack(entity, swing.value());
+        neuro.onAttack();
 
         if (!keep && sprinting && !server.keepSprint()) {
             player().setSprinting(false);

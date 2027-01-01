@@ -45,7 +45,7 @@ public class GameRendererMixin {
      */
     @ModifyVariable(method = "getBasicProjectionMatrix", at = @At("HEAD"), argsOnly = true, require = 1)
     private float leto$fov(float fov) {
-        return CameraTweaks.fovOverride(fov);
+        return com.leto.ware.modules.render.Zoom.modifyFov(CameraTweaks.fovOverride(fov));
     }
 
     /**
@@ -61,7 +61,8 @@ public class GameRendererMixin {
                     target = "Lnet/minecraft/client/render/GameRenderer;getBasicProjectionMatrix(F)Lorg/joml/Matrix4f;"),
             index = 0, require = 1)
     private float leto$captureFov(float fov) {
-        com.leto.ware.render.Projection.setFrameFov(CameraTweaks.fovOverride(fov));
+        com.leto.ware.render.Projection.setFrameFov(
+                com.leto.ware.modules.render.Zoom.modifyFov(CameraTweaks.fovOverride(fov)));
         return fov;
     }
 

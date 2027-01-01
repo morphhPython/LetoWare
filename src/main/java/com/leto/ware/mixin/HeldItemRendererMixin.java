@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HeldItemRendererMixin {
 
     @Inject(method = "renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;I)V",
-            at = @At("HEAD"))
+            at = @At("HEAD"), cancellable = true)
     private void leto$viewModel(LivingEntity entity, ItemStack stack, ItemDisplayContext displayContext,
                                 MatrixStack matrices, OrderedRenderCommandQueue queue,
                                 int light, CallbackInfo ci) {

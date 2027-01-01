@@ -44,7 +44,8 @@ public class InGameHudMixin {
 
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
     private void leto$hideCrosshair(DrawContext context, RenderTickCounter counter, CallbackInfo ci) {
-        if (NoRender.hide(n -> n.crosshair)) {
+        if (NoRender.hide(n -> n.crosshair)
+                || com.leto.ware.modules.render.Crosshair.suppressVanilla()) {
             ci.cancel();
         }
     }

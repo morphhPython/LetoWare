@@ -85,6 +85,7 @@ public final class ModuleManager {
         register(new BoatFly());
         register(new EntitySpeed());
         register(new AutoWalk());
+        register(new AutoMLG());
         register(new Parkour());
         // render
         register(new ESP());
@@ -99,6 +100,7 @@ public final class ModuleManager {
         register(new Trajectories());
         register(new Predictions());
         register(new ChinaHat());
+        register(new Halo());
         register(new Trail());
         register(new FreeCam());
         register(new NoRender());
@@ -129,6 +131,8 @@ public final class ModuleManager {
         register(new AttackEffect());
         register(new ViewModel());
         register(new Accessories());
+        register(new Crosshair());
+        register(new Zoom());
         register(new MaceSkin());
         register(new CustomSkin());
         // player

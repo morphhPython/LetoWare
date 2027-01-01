@@ -96,6 +96,12 @@ public final class Bypass {
         if (match("spooky")) {
             return ServerProfile.SPOOKYTIME;
         }
+        if (match("dexland")) {
+            return ServerProfile.DEXLAND;
+        }
+        if (match("polar")) {
+            return ServerProfile.POLAR;
+        }
         if (match("reallyworld") || match("really-world")) {
             return ServerProfile.REALLYWORLD;
         }

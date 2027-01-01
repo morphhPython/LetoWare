@@ -9,6 +9,9 @@ import com.leto.ware.util.Packets;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
 import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Items;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -24,6 +27,12 @@ import net.minecraft.util.math.Direction;
  * closes its velocity transaction, so the knockback it predicted never enters
  * the simulation.
  *
+ * <p><b>GrimSkip</b> is the conservative modern Grim mode (2.3.7x): knockback
+ * is only eaten on ticks Grim cannot verify - climbing, inside a pushing block
+ * with an open side, or under a firework boost while gliding - and the hit is
+ * taken in full otherwise. No duplicate packets, no stop-destroy action, so
+ * nothing in the transaction log looks injected.
+ *
  * <p><b>Reduce</b> keeps the old percentage model with the profile floor - the
  * only option on servers without movement prediction.
  *
@@ -33,7 +42,7 @@ import net.minecraft.util.math.Direction;
  */
 public class Velocity extends Module {
 
-    public enum Mode {REDUCE, GRIM, JUMP}
+    public enum Mode {REDUCE, GRIM, GRIM_SKIP, JUMP}
 
     private static Velocity instance;
 
@@ -67,7 +76,8 @@ public class Velocity extends Module {
      * Returning true drops it entirely.
      */
     public static boolean cancelIncoming(Packet<?> packet) {
-        if (instance == null || !instance.enabled() || instance.mode.get() != Mode.GRIM) {
+        if (instance == null || !instance.enabled()
+                || (instance.mode.get() != Mode.GRIM && instance.mode.get() != Mode.GRIM_SKIP)) {
             return false;
         }
         return instance.handleIncoming(packet);
@@ -81,7 +91,7 @@ public class Velocity extends Module {
 
     @Override
     public void onPacketReceive(Packet<?> packet) {
-        if (mode.get() == Mode.GRIM) {
+        if (mode.get() == Mode.GRIM || mode.get() == Mode.GRIM_SKIP) {
             // The mixin does the cancel; this path only runs when the mixin is
             // not installed (dev without mixin re-apply), and it still needs the
             // arm/release cycle so the state machine stays consistent.
@@ -113,6 +123,12 @@ public class Velocity extends Module {
         }
         armed = false;
 
+        if (mode.get() == Mode.GRIM_SKIP) {
+            // Grim skips its own velocity prediction on these ticks, so eating
+            // the packet here produces no mismatch to flag.
+            return skipExempt();
+        }
+
         if (mode.get() == Mode.JUMP) {
             jumpTicks = 2;
             return false;
@@ -120,6 +136,53 @@ public class Velocity extends Module {
 
         flushExempt();
         return true;
+    }
+
+    /**
+     * Ticks Grim's prediction cannot verify and therefore exempts:
+     * on a climbable, inside a pushing block with a free side, or boosted by
+     * a firework while gliding.
+     */
+    private boolean skipExempt() {
+        PlayerEntity p = mc.player;
+        if (p == null || mc.world == null) {
+            return false;
+        }
+        if (p.isClimbing()) {
+            return true;
+        }
+        if (p.isGliding() && (p.getMainHandStack().isOf(Items.FIREWORK_ROCKET)
+                || p.getOffHandStack().isOf(Items.FIREWORK_ROCKET)
+                || (p.isUsingItem() && p.getActiveItem().isOf(Items.FIREWORK_ROCKET)))) {
+            return true;
+        }
+        BlockPos feet = p.getBlockPos();
+        BlockPos eye = BlockPos.ofFloored(p.getX(), p.getEyeY(), p.getZ());
+        return pushingBlock(feet) || pushingBlock(eye);
+    }
+
+    private boolean pushingBlock(BlockPos pos) {
+        var world = mc.world;
+        if (world == null) {
+            return false;
+        }
+        var state = world.getBlockState(pos);
+        if (state.isAir()) {
+            return false;
+        }
+        if (state.isOf(Blocks.COBWEB) || state.isOf(Blocks.POWDER_SNOW)) {
+            return true;
+        }
+        if (state.getCollisionShape(world, pos).isEmpty()) {
+            return false;
+        }
+        for (Direction d : Direction.Type.HORIZONTAL) {
+            BlockPos next = pos.offset(d);
+            if (world.getBlockState(next).getCollisionShape(world, next).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -183,6 +246,7 @@ public class Velocity extends Module {
     public String suffix() {
         return switch (mode.get()) {
             case GRIM -> "grim";
+            case GRIM_SKIP -> "grim-skip";
             case JUMP -> "jump";
             case REDUCE -> Math.round(horizontal.value()) + "%";
         };
