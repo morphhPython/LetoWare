@@ -90,6 +90,14 @@ public class AutoSwap extends Module {
     }
 
     private void swapIn(Choice choice) {
+        ItemStack offhand = mc.player.getOffHandStack();
+        if (offhand.isOf(itemFor(choice))
+                && (choice != Choice.Totem || !enchantedTotem.value() || offhand.hasEnchantments())) {
+            // Already in the offhand: keep the alternating order but skip the
+            // three clicks, which would end up back where they started.
+            useFirst = !useFirst;
+            return;
+        }
         int slot = find(choice);
         if (slot < 0) {
             if (announce.value()) {

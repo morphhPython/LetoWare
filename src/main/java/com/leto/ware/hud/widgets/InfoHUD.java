@@ -18,7 +18,6 @@ public class InfoHUD extends HudElement {
     /** Strings are rebuilt four times a second, not every frame. */
     private long cachedAt;
     private String cachedLeft = "";
-    private String cachedRight = "";
     private int cachedFps;
     private int cachedFpsAt;
 
@@ -28,7 +27,7 @@ public class InfoHUD extends HudElement {
 
     @Override
     public float width(DrawContext ctx) {
-        return 168;
+        return 236;
     }
 
     @Override
@@ -47,8 +46,8 @@ public class InfoHUD extends HudElement {
         if (now - cachedAt > 250L) {
             cachedAt = now;
             cachedLeft = ServerUtil.coords() + "  "
-                    + String.format("%.1f", com.leto.ware.util.PlayerUtil.bps()) + " bps";
-            cachedRight = TIME.format(LocalTime.now());
+                    + String.format("%.1f", com.leto.ware.util.PlayerUtil.bps()) + " bps  "
+                    + ServerUtil.tps() + " tps  " + ServerUtil.ping() + "ms";
         }
         if (now - cachedFpsAt > 500L) {
             cachedFpsAt = (int) now;
@@ -56,7 +55,7 @@ public class InfoHUD extends HudElement {
         }
 
         Render2D.text(ctx, cachedLeft, 14, 3, palette.textDim());
-        Render2D.textRight(ctx, cachedRight, width - 6, 3, palette.textMuted());
-        Render2D.text(ctx, String.valueOf(cachedFps), width + 4, 3, palette.textMuted());
+        Render2D.textRight(ctx, TIME.format(LocalTime.now()) + "  " + cachedFps + " fps",
+                width - 6, 3, palette.textMuted());
     }
 }

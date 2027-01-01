@@ -10,7 +10,7 @@
     <img src="https://img.shields.io/badge/Minecraft-1.21.11-3C8527?style=for-the-badge&logo=minecraft&logoColor=white" alt="Minecraft 1.21.11">
     <img src="https://img.shields.io/badge/Fabric-0.20.1-DBB69B?style=for-the-badge" alt="Fabric Loader 0.20.1">
     <img src="https://img.shields.io/badge/Java-21-E76F00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21">
-    <img src="https://img.shields.io/badge/version-2.0.6-2FD97A?style=for-the-badge" alt="2.0.6">
+    <img src="https://img.shields.io/badge/version-2.0.7-2FD97A?style=for-the-badge" alt="2.0.7">
     <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-B0413E?style=for-the-badge" alt="All Rights Reserved">
   </p>
 
@@ -21,6 +21,13 @@
 </div>
 
 ---
+
+## Что нового в 2.0.7
+
+- **BlockOutline** — подсветка блока под прицелом: контур / заливка / оба, расширение, прозрачность заливки, цвет темы или свой.
+- **LegitAura Multipoint** — точка прицела меняется между ногами, грудью и головой каждые 120–300 мс.
+- **AutoSwap** — если нужный предмет уже в оффхенде, пустой PICKUP-цикл пропускается (порядок чередования сохраняется).
+- **InfoHUD** — TPS и пинг в строке, время и FPS внутри панели (ширина 236 px, FPS больше не выезжает за панель).
 
 ## Что нового в 2.0.6
 
@@ -79,7 +86,7 @@
 
 | | |
 |---|---|
-| **Модули** | 147 в девяти категориях + 14 HUD-виджетов: Combat, Movement, Render, Skins, Player, World, Misc, Exploit, HUD |
+| **Модули** | 148 в девяти категориях + 14 HUD-виджетов: Combat, Movement, Render, Skins, Player, World, Misc, Exploit, HUD |
 | **ClickGUI** | жидкое стекло, открывается на `Right Shift`, поиск, избранное, привязки из чата |
 | **HUD** | 14 виджетов на стеклянных панелях, перетаскивание мышью, раскладка сохраняется |
 | **Темы** | 24 палитры, импорт/экспорт JSON и base64-кодом |
@@ -89,24 +96,24 @@
 | **Профили AC** | селектор только там, где он реально меняет цифры: aura, trigger, Velocity, Speed, Step, Strafe, FastLadder, LongJump, Spider, HitBox, Timer |
 | **Навигация** | Waypoints + AutoWalk до точки, `.wp` команды, маркеры в мире |
 | **Конфиги** | JSON с автосейвом, отдельный файл на каждый профиль |
-| **Запуск** | Windows — один `LetoWareLoader.exe`, Linux — `LetoWare-2.0.6-Linux.tar.gz` с собственным лоадером |
+| **Запуск** | Windows — один `LetoWareLoader.exe`, Linux — `LetoWare-2.0.7-Linux.tar.gz` с собственным лоадером |
 
 ## Скачать
 
 Обе версии работают **без лицензии** — вход по нику, офлайн-аккаунт, никакого входа в Microsoft. Майнкрафт скачивается сам, если игры на машине нет.
 
-**Windows** — один файл `LetoWareLoader.exe`, jar клиента 2.0.6 уже внутри.
+**Windows** — один файл `LetoWareLoader.exe`, jar клиента 2.0.7 уже внутри.
 
 1. Скачай `LetoWareLoader.exe` и запусти.
 2. Впиши ник и ОЗУ (папку можно оставить как есть).
 3. Нажми **LOAD LETOWARE**.
 
-Лоадер сам скачивает JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.6.jar` в `mods`. Запуск идёт офлайн-сессией: ник из поля, `accessToken=0`, UUID считается из ника — как на пиратке. Дальше игра стартует сразу, без стороннего лаунчера.
+Лоадер сам скачивает JDK 21, Minecraft 1.21.11 (клиент, библиотеки, ассеты), Fabric Loader, Fabric API и кладёт `letoware-2.0.7.jar` в `mods`. Запуск идёт офлайн-сессией: ник из поля, `accessToken=0`, UUID считается из ника — как на пиратке. Дальше игра стартует сразу, без стороннего лаунчера.
 
-**Linux** — один файл `LetoWare-2.0.6-Linux.tar.gz`.
+**Linux** — один файл `LetoWare-2.0.7-Linux.tar.gz`.
 
 ```bash
-tar -xzf LetoWare-2.0.6-Linux.tar.gz
+tar -xzf LetoWare-2.0.7-Linux.tar.gz
 cd LetoWare
 ./install-linux.sh                 # ник Player
 ./install-linux.sh --nick Steve    # свой ник
@@ -117,7 +124,7 @@ cd LetoWare
 - приватный **Java 21** (Temurin JRE) — если на машине нет подходящей, кладёт в `<папка>/.letoware/jre`, системную не трогает;
 - **Minecraft 1.21.11** напрямую с Mojang: клиентский jar, библиотеки, нативы, все ассеты;
 - **Fabric Loader 0.20.1** и **Fabric API**;
-- **`letoware-2.0.6.jar`** в `mods` (старые `letoware-*.jar` удаляются).
+- **`letoware-2.0.7.jar`** в `mods` (старые `letoware-*.jar` удаляются).
 
 И сразу запускает игру офлайн-сессией: ник из `--nick`, `accessToken=0`, UUID из ника — как на пиратке, без входа в Microsoft. Повторный запуск ничего не качает заново.
 
@@ -130,7 +137,7 @@ cd LetoWare
 ## Установка вручную
 
 1. Установи **Fabric Loader 0.20.1+** для Minecraft **1.21.11**.
-2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-2.0.6.jar` в `.minecraft/mods`.
+2. Положи **Fabric API 0.141.6+1.21.11** и `letoware-2.0.7.jar` в `.minecraft/mods`.
 3. Запусти профиль Fabric.
 
 ## Модули
@@ -139,7 +146,7 @@ cd LetoWare
 |-----------|:------:|------------|
 | **Combat** | 30 | KillAura, LegitAura, AimAssist, TriggerBot, Reach, HitBox, Velocity, AutoSwap, AutoCrystal, AutoTrap |
 | **Movement** | 24 | Speed, Fly, ElytraFly, Parkour, LongJump, NoFall, Step, Scaffold, AutoWalk, AutoMLG |
-| **Render** | 38 | ESP, Nametags, Chams, Tracers, TargetESP, BlockESP, Crosshair, Zoom, Halo, TargetHUD, JumpCircles, AttackEffect |
+| **Render** | 39 | ESP, Nametags, Chams, Tracers, TargetESP, BlockESP, BlockOutline, Crosshair, Zoom, Halo, TargetHUD, JumpCircles, AttackEffect |
 | **Skins** | 8 | SwordSkin, SpearSkin, AxeSkin, MaceSkin, ShieldSkin, BowSkin, TotemSkin, BlockSkin |
 | **Player** | 14 | AutoTool, AutoEat, AutoFish, ChestStealer, FastUse, FastPlace, MiddleClick, AutoLogin |
 | **World** | 8 | Waypoints, AutoMinePlayer, SeedCracker, AutoFarm, AutoTunnel, Builder, Nuker, Ambience |
@@ -156,8 +163,8 @@ cd LetoWare
 **Movement (24)**
 `AirJump` `AutoMLG` `AutoWalk` `BoatFly` `ElytraBoost` `ElytraFly` `ElytraStep` `EntitySpeed` `FastLadder` `Fly` `InventoryMove` `Jesus` `LongJump` `NoFall` `NoSlow` `Parkour` `SafeWalk` `Scaffold` `Speed` `Spider` `Sprint` `Step` `Strafe` `TargetStrafe`
 
-**Render (38)**
-`Accessories` `AspectRatio` `AttackEffect` `BlockESP` `CameraTweaks` `Capes` `Chams` `ChinaHat` `Crosshair` `CustomSkin` `CustomSky` `ESP` `Emotes` `FreeCam` `Fullbright` `Halo` `HandGlow` `HitFX` `HoleESP` `ItemESP` `JumpCircles` `JumpFX` `KillEffects` `Nametags` `NoRender` `Pets` `PlayerModel` `Predictions` `ShaderHUD` `StorageESP` `TargetESP` `Tracers` `Trail` `Trajectories` `ViewModel` `Wings` `XRay` `Zoom`
+**Render (39)**
+`Accessories` `AspectRatio` `AttackEffect` `BlockESP` `BlockOutline` `CameraTweaks` `Capes` `Chams` `ChinaHat` `Crosshair` `CustomSkin` `CustomSky` `ESP` `Emotes` `FreeCam` `Fullbright` `Halo` `HandGlow` `HitFX` `HoleESP` `ItemESP` `JumpCircles` `JumpFX` `KillEffects` `Nametags` `NoRender` `Pets` `PlayerModel` `Predictions` `ShaderHUD` `StorageESP` `TargetESP` `Tracers` `Trail` `Trajectories` `ViewModel` `Wings` `XRay` `Zoom`
 
 **Skins (8)**
 `AxeSkin` `BlockSkin` `BowSkin` `MaceSkin` `ShieldSkin` `SpearSkin` `SwordSkin` `TotemSkin`
@@ -242,7 +249,7 @@ cd LetoWare
 ```
 .minecraft/
 ├── mods/
-│   └── letoware-2.0.6.jar
+│   └── letoware-2.0.7.jar
 ├── config/letoware/
 │   ├── configs/<name>.json     модули, бинды, настройки, HUD
 │   ├── themes/                 свои темы JSON
@@ -265,7 +272,7 @@ cd LetoWare
 ```powershell
 # только мод
 .\gradlew.bat build
-# jar: build\libs\letoware-2.0.6.jar
+# jar: build\libs\letoware-2.0.7.jar
 ```
 
 Полная сборка — мод, лоадер и свежий exe в корне:
@@ -286,7 +293,7 @@ cd LetoWare
 
 ```
 LetoWare/
-├── LetoWareLoader.exe          готовый лоадер, jar 2.0.6 вшит внутрь
+├── LetoWareLoader.exe          готовый лоадер, jar 2.0.7 вшит внутрь
 ├── assets/logo.svg             логотип
 ├── build.gradle                Gradle + Loom 1.19.6
 ├── gradle.properties           версии MC / yarn / loader / API

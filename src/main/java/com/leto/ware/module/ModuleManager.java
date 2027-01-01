@@ -107,6 +107,7 @@ public final class ModuleManager {
         register(new NoRender());
         register(new CameraTweaks());
         register(new AspectRatio());
+        register(new BlockOutline());
         // skins
         register(new SwordSkin());
         register(new SpearSkin());

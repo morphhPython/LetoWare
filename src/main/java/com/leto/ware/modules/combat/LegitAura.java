@@ -66,6 +66,8 @@ public class LegitAura extends Module {
     private final BoolSetting checkVisibility = bool("Visible only", "Require line of sight.", true);
     private final BoolSetting onClick = bool("On click", "Aim only while attacking.", false);
     private final BoolSetting gcd = bool("GCD", "Quantise to the sensitivity grid.", true);
+    private final BoolSetting multipoint = bool("Multipoint",
+            "Shift the aim point between legs, chest and head every 120-300 ms so the crosshair never freezes.", true);
 
     private final SmoothAim aim = new SmoothAim();
     private final GcdFix gcdFix = new GcdFix();
@@ -74,6 +76,7 @@ public class LegitAura extends Module {
     private LivingEntity target;
     private LivingEntity lastTarget;
     private Vec3d spot;
+    private long nextPointAt;
 
     public LegitAura() {
         super("LegitAura", "Smooth aim assist held on one point of the body.", Category.COMBAT);
@@ -194,10 +197,21 @@ public class LegitAura extends Module {
      */
     private Vec3d bodyPoint(LivingEntity entity) {
         Box box = Reach.serverBox(entity);
+        long now = System.currentTimeMillis();
+        if (multipoint.value() && now >= nextPointAt) {
+            spot = null;
+            nextPointAt = now + 120L + (long) (Math.random() * 180L);
+        }
         if (spot == null) {
             Vec3d entry = Reach.aimPoint(mc.player.getEyePos(), box, spread.value(), vertical.value());
-            Point chosen = point.get();
-            double y = box.minY + (box.maxY - box.minY) * chosen.height;
+            double height;
+            if (multipoint.value()) {
+                int part = (int) (Math.random() * 3);
+                height = part == 0 ? 0.2 : part == 1 ? 0.55 : 0.88;
+            } else {
+                height = point.get().height;
+            }
+            double y = box.minY + (box.maxY - box.minY) * height;
             spot = new Vec3d(entry.x, y, entry.z);
         }
         return Reach.clampInto(spot, box);
