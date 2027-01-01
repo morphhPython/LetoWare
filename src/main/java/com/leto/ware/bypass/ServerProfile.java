@@ -162,7 +162,7 @@ public enum ServerProfile {
             case GRIM -> 0.12;
             case MATRIX -> 0.20;
             case FUNTIME -> 0.17;
-            case SPOOKYTIME -> 0.14;
+            case SPOOKYTIME -> 0.30; // MX/rich spider bypass reports 0.30 works on SpookyTime
             case DEXLAND, POLAR -> 0.10;
             case REALLYWORLD -> 0.16;
             case HOLYWORLD -> 0.15;

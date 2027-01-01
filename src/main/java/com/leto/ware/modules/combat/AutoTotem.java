@@ -3,6 +3,7 @@ package com.leto.ware.modules.combat;
 import com.leto.ware.module.Category;
 import com.leto.ware.module.Module;
 import com.leto.ware.setting.BoolSetting;
+import com.leto.ware.setting.EnumSetting;
 import com.leto.ware.setting.NumberSetting;
 import com.leto.ware.setting.Setting;
 import com.leto.ware.util.PlayerUtil;
@@ -12,6 +13,25 @@ import net.minecraft.item.Items;
 
 public class AutoTotem extends Module {
 
+    public enum SwapMode {
+        SWAP("Swap"),
+        CLICK("Click");
+
+        private final String label;
+
+        SwapMode(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    private final EnumSetting<SwapMode> swapMode = mode("Swap mode",
+            "Swap: one SWAP click. Click: PICKUP-through-offhand sequence with a sprint stop/start, "
+                    + "the FunTime/Grim-accepted bypass.", SwapMode.SWAP);
     private final NumberSetting delay = number("Delay", "Ticks between swaps.", 1, 0, 20, 1, "t");
     private final BoolSetting onlyWhenLow = bool("Only when low", "Swap only below the health threshold.", false);
     private final NumberSetting health = number("Health", "Health threshold in half hearts.", 8.0, 1.0, 20.0, 0.5)
@@ -50,9 +70,28 @@ public class AutoTotem extends Module {
             return;
         }
         if (offhand.value()) {
-            // 40 is the offhand slot in the player screen handler.
-            mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, totemSlot, 40,
-                    net.minecraft.screen.slot.SlotActionType.SWAP, mc.player);
+            int syncId = mc.player.playerScreenHandler.syncId;
+            if (swapMode.is(SwapMode.CLICK)) {
+                boolean sprinting = mc.player.isSprinting();
+                if (sprinting) {
+                    com.leto.ware.util.Packets.send(new net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket(
+                            mc.player, net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+                }
+                mc.interactionManager.clickSlot(syncId, totemSlot, 0,
+                        net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
+                mc.interactionManager.clickSlot(syncId, 45, 0,
+                        net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
+                mc.interactionManager.clickSlot(syncId, totemSlot, 0,
+                        net.minecraft.screen.slot.SlotActionType.PICKUP, mc.player);
+                if (sprinting) {
+                    com.leto.ware.util.Packets.send(new net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket(
+                            mc.player, net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket.Mode.START_SPRINTING));
+                }
+            } else {
+                // 40 is the offhand slot in the player screen handler.
+                mc.interactionManager.clickSlot(syncId, totemSlot, 40,
+                        net.minecraft.screen.slot.SlotActionType.SWAP, mc.player);
+            }
             timer.reset();
         }
     }

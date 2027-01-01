@@ -79,6 +79,11 @@ public class Zoom extends Module {
     }
 
     @Override
+    public boolean holdBind() {
+        return true;
+    }
+
+    @Override
     public String suffix() {
         return String.format("%.2fx", factor.value());
     }

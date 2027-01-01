@@ -21,6 +21,8 @@ public class Scaffold extends Module {
     private final BoolSetting rotate = bool("Rotate", "Send rotations.", true);
     private final BoolSetting keepY = bool("Keep Y", "Snap the Y position while towering.", true);
     private final BoolSetting swing = bool("Swing", "Swing on placement.", true);
+    private final BoolSetting digBypass = bool("Bridge packet",
+            "Send the FunTime/Grim START_DESTROY_BLOCK packet on the feet block while bridging.", true);
 
     private final Timer timer = new Timer();
 
@@ -58,6 +60,12 @@ public class Scaffold extends Module {
                 Blocks.place(below.down(), Direction.UP, hit, false);
                 if (swing.value()) {
                     mc.player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+                }
+                if (digBypass.value() && mc.player.isOnGround()
+                        && mc.player.input.playerInput.forward()) {
+                    Packets.send(new net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket(
+                            net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket.Action.START_DESTROY_BLOCK,
+                            mc.player.getBlockPos(), Direction.UP));
                 }
                 timer.reset();
             }

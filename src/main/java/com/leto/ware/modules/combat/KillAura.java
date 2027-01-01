@@ -121,6 +121,8 @@ public class KillAura extends Module {
     private final NumberSetting sway = number("Sway",
             "Neuro style: slow sine sway around the target while on it (deg/tick), defeats stationary-aim checks.",
             0.35, 0.0, 2.0, 0.05, " deg");
+    private final BoolSetting multipoint = bool("Multipoint",
+            "Move the aim point between legs, chest and head every 50-150 ms - MX reads a fixed point as an aura.", true);
 
     private final EnumSetting<Rotation> rotations = mode("Rotations", "How the aim is applied.", Rotation.Silent);
     private final EnumSetting<AimStyle> aimStyle = mode("Aim style",
@@ -177,6 +179,7 @@ public class KillAura extends Module {
     private int shieldAxeSlot = -1;
     /** Aim point on the current target, held in world space and clamped each tick. */
     private Vec3d spot;
+    private long nextPointAt;
 
     private final com.leto.ware.util.Timer reaction = new com.leto.ware.util.Timer();
     private long reactionDelay;
@@ -575,13 +578,24 @@ public class KillAura extends Module {
     /** The single point on the body the aura holds, in world space. */
     private Vec3d bodyPoint(LivingEntity entity) {
         Box box = Reach.serverBox(entity);
+        long now = System.currentTimeMillis();
+        if (multipoint.value() && now >= nextPointAt) {
+            spot = null;
+            nextPointAt = now + 50L + (long) (Math.random() * 100L);
+        }
         if (spot == null) {
-            // Entry face of the box plus spread, picked once per target. Aiming
-            // at the geometric centre every tick is the oldest aura signature
-            // there is, and it also wastes hits on a moving player.
+            // Entry face of the box plus spread, picked once per point window.
+            // Aiming at the geometric centre every tick is the oldest aura
+            // signature there is, and it also wastes hits on a moving player.
             Vec3d entry = Reach.aimPoint(player().getEyePos(), box, spread.value(), true);
-            Point chosen = point.get();
-            double y = box.minY + (box.maxY - box.minY) * chosen.height;
+            double height;
+            if (multipoint.value()) {
+                int part = (int) (Math.random() * 3);
+                height = part == 0 ? 0.2 : part == 1 ? 0.55 : 0.85;
+            } else {
+                height = point.get().height;
+            }
+            double y = box.minY + (box.maxY - box.minY) * height;
             spot = new Vec3d(entry.x, y, entry.z);
         }
         return Reach.clampInto(spot, box);

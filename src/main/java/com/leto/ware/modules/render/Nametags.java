@@ -68,8 +68,14 @@ public class Nametags extends Module {
             if (health.value()) {
                 extra.append("  ").append(ESP.oneDecimal(living.getHealth()));
             }
-            if (ping.value() && living instanceof net.minecraft.client.network.ClientPlayerEntity) {
-                extra.append("  ").append(living.getDisplayName().getString());
+            if (ping.value() && living instanceof PlayerEntity player) {
+                var handler = net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler();
+                if (handler != null) {
+                    var entry = handler.getPlayerListEntry(player.getUuid());
+                    if (entry != null) {
+                        extra.append("  ").append(entry.getLatency()).append("ms");
+                    }
+                }
             }
 
             float textW = Render2D.textWidth(name) * s;

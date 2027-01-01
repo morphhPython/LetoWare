@@ -42,6 +42,7 @@ public final class ModuleManager {
         register(new AutoSpear());
         register(new ElytraTarget());
         register(new AutoTotem());
+        register(new AutoSwap());
         register(new AutoArmor());
         register(new AutoPot());
         register(new AutoGapple());

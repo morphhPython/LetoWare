@@ -88,6 +88,11 @@ public final class InputPoller {
                 LetoWare.get().modules().onKey(key);
             } else if (!down && was) {
                 keysDown.remove(key);
+                for (Module module : LetoWare.get().modules().all()) {
+                    if (module.bind() == key && module.holdBind() && module.enabled()) {
+                        module.toggle();
+                    }
+                }
             }
         }
     }

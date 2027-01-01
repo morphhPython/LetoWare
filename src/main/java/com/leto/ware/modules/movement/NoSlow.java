@@ -39,7 +39,7 @@ import net.minecraft.util.math.Direction;
  */
 public class NoSlow extends Module {
 
-    public enum Mode {INPUT, GRIM_2371, GRIM_2360}
+    public enum Mode {INPUT, GRIM_2371, GRIM_2360, FUNTIME}
 
     private static NoSlow instance;
 
@@ -177,6 +177,15 @@ public class NoSlow extends Module {
                     com.leto.ware.util.Packets.selectSlot(slot);
                 }
             }
+            case FUNTIME -> {
+                // Polar/FunTime NoSlow bypass: re-select the current hotbar slot
+                // while the main hand is active, which restarts the server's
+                // use-item prediction without changing the held item.
+                grimActive = true;
+                if (hand == Hand.MAIN_HAND) {
+                    com.leto.ware.util.Packets.selectSlot(mc.player.getInventory().getSelectedSlot());
+                }
+            }
             default -> grimActive = false;
         }
     }
@@ -187,6 +196,7 @@ public class NoSlow extends Module {
             case INPUT -> "input";
             case GRIM_2371 -> "2.3.71";
             case GRIM_2360 -> "2.3.60";
+            case FUNTIME -> "funtime";
         };
     }
 }

@@ -90,6 +90,14 @@ public abstract class Module {
     public void onKey(int key) {
     }
 
+    /**
+     * True for modules that should turn off the moment their bind is released
+     * (hold-to-use) instead of staying toggled. InputPoller checks this on key-up.
+     */
+    public boolean holdBind() {
+        return false;
+    }
+
     // ---------------------------------------------------------------- toggling
 
     public void toggle() {
