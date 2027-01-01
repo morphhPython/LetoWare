@@ -5,10 +5,16 @@ import com.leto.ware.module.Module;
 import com.leto.ware.setting.BoolSetting;
 import com.leto.ware.setting.EnumSetting;
 import com.leto.ware.setting.NumberSetting;
+import com.leto.ware.util.Packets;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.util.math.Box;
+import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
+import net.minecraft.network.packet.c2s.play.PlayerInputC2SPacket;
+import net.minecraft.util.PlayerInput;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
 /**
@@ -17,7 +23,7 @@ import net.minecraft.util.math.Vec3d;
  */
 public class Speed extends Module {
 
-    private enum Mode {Vanilla, Strafe, LowHop, Gyro, GrimCollide}
+    private enum Mode {Vanilla, Strafe, LowHop, Gyro, GrimCollide, FunTime}
 
     private final EnumSetting<Mode> mode = mode("Mode", "Speed implementation.", Mode.Gyro);
     private final NumberSetting multiplier = number("Multiplier", "Horizontal velocity scale.", 1.12, 1.0, 2.0, 0.01);
@@ -39,6 +45,8 @@ public class Speed extends Module {
     private final BoolSetting avoidLiquid = bool("Avoid liquid", "Disable in water and lava.", true);
     private final BoolSetting autoJump = bool("Auto jump", "Hop for the ground modes.", true);
     private final BoolSetting clamp = bool("Clamp", "Keep speed and timer inside what the anticheat tolerates.", true);
+    private final BoolSetting sneakBypass = bool("Sneak exempt",
+            "FunTime mode: send a sneak input around the boost - Polar exempts sneak and breakblock.", true);
 
     /** Profile-capped multiplier: the ceiling is what the server actually allows. */
     private double effectiveMultiplier() {
@@ -91,6 +99,22 @@ public class Speed extends Module {
                     if (mc.player.isOnGround()) {
                         double boost = 0.026 * (mult - 1.0) * 20.0;
                         mc.player.setVelocity(velocity.x + forward * boost, velocity.y, velocity.z + right * boost);
+                    }
+                }
+                case FunTime -> {
+                    if (mc.player.isOnGround() && !mc.player.input.playerInput.jump()) {
+                        BlockPos pos = mc.player.getBlockPos();
+                        Packets.send(new PlayerActionC2SPacket(
+                                PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, pos, Direction.UP));
+                        if (sneakBypass.value()) {
+                            PlayerInput base = mc.player.input.playerInput;
+                            Packets.send(new PlayerInputC2SPacket(new PlayerInput(
+                                    base.forward(), base.backward(), base.left(), base.right(),
+                                    base.jump(), true, base.sprint())));
+                        }
+                        double scale = clamp.value()
+                                ? Math.min(1.16, Math.max(1.0, mult)) : mult;
+                        mc.player.setVelocity(velocity.x * scale, velocity.y, velocity.z * scale);
                     }
                 }
                 case GrimCollide -> {

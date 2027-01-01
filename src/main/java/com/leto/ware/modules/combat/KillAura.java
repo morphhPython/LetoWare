@@ -152,6 +152,8 @@ public class KillAura extends Module {
     private final BoolSetting sticky = bool("Sticky", "Keep the current target until a better one is clearly closer.", true);
     private final BoolSetting shieldBreaker = bool("Shield breaker",
             "Switch to the best axe when the target is blocking with a shield, then restore the slot.", true);
+    private final BoolSetting wallAim = bool("Wall aim",
+            "SpookyTime wall check: when the target is behind blocks, aim pitch halfway to -45 deg so the ray misses the wall.", false);
     private final BoolSetting smoothRelease = bool("Smooth release",
             "When the target is lost, walk the silent look back to the real crosshair instead of snapping.", true);
     private final NumberSetting hitHold = number("Hit hold",
@@ -368,6 +370,13 @@ public class KillAura extends Module {
                 float[] want = anglesTo(target);
                 sent = aim.step(want[0], want[1], turn, smoothing.value(),
                         true, gcd, gcdFix.value());
+            }
+
+            if (wallAim.value() && !CombatUtil.canSee(target)) {
+                // Midpoint pull toward a downward pitch: the server-side ray
+                // stops reading the occluding wall while the packet still
+                // comes from the same yaw (SpookyTime wall bypass, March 2026).
+                sent[1] = (float) Math.max(-90f, Math.min(90f, sent[1] + (-45f - sent[1]) * 0.5f));
             }
 
             if (rotations.is(Rotation.Silent)) {

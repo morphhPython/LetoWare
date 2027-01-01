@@ -18,7 +18,7 @@ import com.leto.ware.setting.StringSetting;
  */
 public class AutoSign extends Module {
 
-    private final StringSetting text = string("Text", "Sign lines, separated by \\n or |.", "LetoWare|2.0.7");
+    private final StringSetting text = string("Text", "Sign lines, separated by \\n or |.", "LetoWare|2.0.8");
 
     public AutoSign() {
         super("AutoSign", "Writes sign text automatically.", Category.MISC);
